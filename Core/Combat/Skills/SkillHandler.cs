@@ -1,0 +1,260 @@
+﻿using ExileCore2;
+using ExileCore2.PoEMemory.Elements;
+using ExileCore2.Shared.Nodes;
+using CombatAgent.Features.Input;
+using CombatAgent.Settings;
+using GameOffsets2;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Keys = System.Windows.Forms.Keys;
+
+namespace CombatAgent.Core.Combat.Skills
+{
+    public class SkillHandler
+    {
+        private readonly GameController _gameController;
+        private readonly KeyHandler _keyHandler;
+        private readonly Dictionary<string, ActiveSkill> _skills = new();
+
+        public SkillHandler(GameController gameController)
+        {
+            _gameController = gameController;
+            _keyHandler = new KeyHandler();
+        }
+
+        // Offset between a SkillBar.Skills list index and its ShortcutUsage.SkillN entry.
+        //
+        // ShortcutUsage runs Skill1 = 12 .. Skill13 = 24. Pairing Skills[0] with Skill1 is
+        // shifted one slot low: it leaves the first bar slot without a usable bind and hands
+        // every later slot the previous slot's key. Skills[i] pairs with
+        // ShortcutUsage.Skill1 + i + SLOT_SHORTCUT_OFFSET.
+        //
+        // This is the only number to change if the mapping is ever off again. The "slot map"
+        // line written by LogSlotMap() prints what each slot actually resolved to.
+        private const int SLOT_SHORTCUT_OFFSET = 1;
+
+        private const int MAX_SKILL_SLOTS = 13;
+
+        // Highest list index whose shortcut still exists (Skill13 is the last usage).
+        private const int MAX_RESOLVABLE_SLOT = MAX_SKILL_SLOTS - 1 - SLOT_SHORTCUT_OFFSET;
+
+        private string _lastSlotMapSignature;
+
+        // Rebuilds the skill table from the in-game skill bar.
+        // Returns false and leaves the existing table untouched when the bar cannot be read
+        // (loading screen, UI not yet populated) so that one bad frame never wipes the
+        // saved skill settings.
+        public bool Initialize()
+        {
+            try
+            {
+                var skillBar = _gameController?.IngameState?.IngameUi?.SkillBar;
+                var shortcutSettings = _gameController?.IngameState?.ShortcutSettings;
+                if (skillBar?.Skills == null || shortcutSettings == null)
+                    return false;
+
+                var existingSkills = new Dictionary<string, ActiveSkill>();
+                foreach (var skill in CombatAgent.Instance.Settings.Combat.Skills.Content)
+                {
+                    if (!string.IsNullOrEmpty(skill?.Name))
+                        existingSkills[skill.Name] = skill;
+                }
+
+                var resolved = new Dictionary<string, ActiveSkill>();
+                var slotMap = new List<string>();
+                var slotCount = Math.Min(MAX_SKILL_SLOTS, skillBar.Skills.Count);
+
+                for (var i = 0; i < slotCount; i++)
+                {
+                    try
+                    {
+                        var skill = skillBar.Skills[i]?.Skill;
+                        if (skill == null || skill.Address == 0)
+                            continue;
+
+                        if (!TryGetSlotKey(shortcutSettings, i, out var key, out var usage))
+                        {
+                            DebugWindow.LogMsg(
+                                $"[SkillHandler] Slot {i} ({skill.Name}) has no usable bind for {usage} - skipped");
+                            continue;
+                        }
+
+                        if (existingSkills.TryGetValue(skill.Name, out var activeSkill))
+                        {
+                            activeSkill.Skill = skill;
+                            activeSkill.Id = skill.Id;
+                            activeSkill.InternalId = skill.Id2;
+
+                            // The bind is auto-detected, so it always tracks the game. This
+                            // also repairs entries saved while the slot mapping was shifted.
+                            if (activeSkill.Key == null)
+                                activeSkill.Key = new HotkeyNode(key);
+                            else if (activeSkill.Key.Value != key)
+                                activeSkill.Key.Value = key;
+                        }
+                        else
+                        {
+                            activeSkill = new ActiveSkill
+                            {
+                                Skill = skill,
+                                Key = new HotkeyNode(key),
+                                Name = skill.Name,
+                                Id = skill.Id,
+                                InternalId = skill.Id2,
+                                Enabled = new ToggleNode(true),
+                                UseClick = new ToggleNode(false),
+                                ExtraDelay = new RangeNode<int>(0, 0, 5000)
+                            };
+                        }
+
+                        resolved[skill.Name] = activeSkill;
+                        slotMap.Add($"{i}:{usage}={key}:{skill.Name}");
+                    }
+                    catch (Exception ex)
+                    {
+                        DebugWindow.LogError($"[SkillHandler] Error reading skill slot {i}: {ex.Message}");
+                    }
+                }
+
+                // Zero skills means the bar was not ready, not that the bar is empty.
+                // Keep what we already have rather than clearing the user's saved config.
+                if (resolved.Count == 0)
+                    return false;
+
+                _skills.Clear();
+                foreach (var kvp in resolved)
+                    _skills[kvp.Key] = kvp.Value;
+
+                SyncSettingsList(resolved);
+                LogSlotMap(slotMap);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                DebugWindow.LogError($"[SkillHandler] Error during initialization: {ex.Message}");
+                if (ex.InnerException != null)
+                {
+                    DebugWindow.LogError($"[SkillHandler] Inner exception: {ex.InnerException.Message}");
+                }
+                return false;
+            }
+        }
+
+        // Resolves the keybind for skill bar slot index i.
+        private static bool TryGetSlotKey(
+            ShortcutSettings shortcutSettings,
+            int slotIndex,
+            out Keys key,
+            out ShortcutUsage usage)
+        {
+            key = Keys.None;
+            usage = ShortcutUsage.Skill1 + slotIndex + SLOT_SHORTCUT_OFFSET;
+
+            if (slotIndex > MAX_RESOLVABLE_SLOT)
+                return false;
+
+            var shortcut = shortcutSettings.GetShortcut(usage);
+            if (shortcut == null)
+                return false;
+
+            // MainKey is typed ConsoleKey but carries a Windows virtual-key code, which is
+            // exactly what System.Windows.Forms.Keys is. Cast numerically: parsing the
+            // ConsoleKey *name* mismaps some keys (Spacebar vs Space) and turns an unset
+            // key into a silent Keys.None bind rather than a miss.
+            key = (Keys)(int)shortcut.Value.MainKey;
+            return key != Keys.None;
+        }
+
+        // Mirrors the resolved skills into the settings panel, but only when the set of
+        // skills actually changed - this now runs on a timer while the skills panel is open.
+        private static void SyncSettingsList(Dictionary<string, ActiveSkill> resolved)
+        {
+            var content = CombatAgent.Instance.Settings.Combat.Skills.Content;
+
+            if (content.Count == resolved.Count)
+            {
+                var unchanged = true;
+                foreach (var existing in content)
+                {
+                    if (existing?.Name == null || !resolved.ContainsKey(existing.Name))
+                    {
+                        unchanged = false;
+                        break;
+                    }
+                }
+                if (unchanged) return;
+            }
+
+            content.Clear();
+            foreach (var skill in resolved.Values)
+                content.Add(skill);
+        }
+
+        private void LogSlotMap(List<string> slotMap)
+        {
+            var signature = string.Join(" | ", slotMap);
+            if (signature == _lastSlotMapSignature) return;
+            _lastSlotMapSignature = signature;
+            DebugWindow.LogMsg($"[SkillHandler] slot map (offset {SLOT_SHORTCUT_OFFSET}): {signature}");
+        }
+
+        public bool UseSkill(string skillName, bool force = false)
+        {
+            if (!_skills.TryGetValue(skillName, out var skill))
+                return false;
+
+            if (!force && !skill.CanUse)
+                return false;
+
+            try
+            {
+                if (skill.UseClick)
+                    _keyHandler.SinglePress(skill.Key);
+                else
+                    _keyHandler.Hold(skill.Key);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                DebugWindow.LogError($"[SkillHandler] Error using skill {skillName}: {ex.Message}");
+                return false;
+            }
+        }
+
+        public void ReleaseSkill(string skillName)
+        {
+            if (_skills.TryGetValue(skillName, out var skill))
+            {
+                _keyHandler.Release(skill.Key);
+            }
+        }
+
+        public ActiveSkill GetSkill(string skillName)
+        {
+            return _skills.TryGetValue(skillName, out var skill) ? skill : null;
+        }
+
+        public void ReleaseAllSkills()
+        {
+            _keyHandler.ReleaseAll();
+        }
+
+        // Pumped once per tick by the routine so click-mode skills get released without
+        // blocking the render thread. See KeyHandler.SinglePress.
+        public void ProcessPendingInput()
+        {
+            _keyHandler.ProcessPendingReleases();
+        }
+
+        public IReadOnlyCollection<ActiveSkill> GetAllSkills() => _skills.Values;
+
+        public void Dispose()
+        {
+            ReleaseAllSkills();
+            _keyHandler.Dispose();
+            _skills.Clear();
+        }
+    }
+}

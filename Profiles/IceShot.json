@@ -1,0 +1,78 @@
+{
+  "Name": "IceShot",
+  "RuleGroups": [
+
+    {
+      "Name": "IceShot - Elite (Rare/Unique)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 200,
+          "SkillName": "ThunderstormPlayer",
+          "Condition": "!RecentlyCast(\"ThunderstormPlayer\", 2000)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 190,
+          "SkillName": "FreezingMarkPlayer",
+          "Condition": "!TargetHasBuff(\"freezing_mark\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 180,
+          "SkillName": "TornadoShotPlayer",
+          "Condition": "ObjectCountNearTarget(\"TornadoShotTornado\", 20) == 0",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 170,
+          "SkillName": "IceShotPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 160,
+          "SkillName": "MeleeBowPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    },
+
+    {
+      "Name": "IceShot - Normal (White/Magic)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 100,
+          "SkillName": "IceShotPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 90,
+          "SkillName": "MeleeBowPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    }
+
+  ]
+}

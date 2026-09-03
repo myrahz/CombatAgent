@@ -1,0 +1,134 @@
+{
+  "Name": "Twisters",
+  "RuleGroups": [
+
+    {
+      "Name": "Twisters - Elite (Rare/Unique)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 200,
+          "SkillName": "FrostBombPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 195,
+          "SkillName": "FangsOfFrostPlayer",
+          "Condition": "AnyNearbyHasBuff(\"parried\", 30)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 190,
+          "SkillName": "FreezingMarkPlayer",
+          "Condition": "!TargetHasBuff(\"freezing_mark\") && !RecentlyCast(\"FreezingMarkPlayer\", 2000)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 185,
+          "SkillName": "WhirlingSlashPlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") < 6",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 180,
+          "SkillName": "BarragePlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") >= 6 && !HasBuff(\"empower_barrage_visual\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 175,
+          "SkillName": "IceTippedArrowsPlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") >= 6 && !HasBuff(\"shearing_bolts\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 170,
+          "SkillName": "TwisterPlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") >= 6",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    },
+
+    {
+      "Name": "Twisters - Normal (White/Magic)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 100,
+          "SkillName": "ParryPlayer",
+          "Condition": "SkillEquipped(\"FangsOfFrostPlayer\") && AnyNearbyUsingAbility(30) && !NearbyGroundEffect(20) && !AnyNearbyHasBuff(\"parried\", 30)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 95,
+          "SkillName": "FangsOfFrostPlayer",
+          "Condition": "AnyNearbyHasBuff(\"parried\", 30)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 90,
+          "SkillName": "FreezingMarkPlayer",
+          "Condition": "NearbyMonsters(30) > 3 && !AnyNearbyHasBuff(\"freezing_mark\", 30) && !RecentlyCast(\"FreezingMarkPlayer\", 2000)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 85,
+          "SkillName": "WhirlingSlashPlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") < 6",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 80,
+          "SkillName": "BarragePlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") >= 6 && !HasBuff(\"empower_barrage_visual\") && NearbyMonsters(30) > 6",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 75,
+          "SkillName": "IceTippedArrowsPlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") >= 6 && !HasBuff(\"shearing_bolts\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 70,
+          "SkillName": "TwisterPlayer",
+          "Condition": "BuffFlaskSlot(\"spear_sandstorm_allies\") >= 6",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    }
+
+  ]
+}

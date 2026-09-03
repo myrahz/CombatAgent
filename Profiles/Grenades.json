@@ -1,0 +1,170 @@
+{
+  "Name": "Grenades",
+  "RuleGroups": [
+
+    {
+      "Name": "Grenades - Elite (Rare/Unique)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 200,
+          "SkillName": "ElementalWeaknessPlayer",
+          "Condition": "!TargetHasBuff(\"curse_elemental_weakness\") && !RecentlyCast(\"ElementalWeaknessPlayer\", 2000)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 190,
+          "SkillName": "FrostBombPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 180,
+          "SkillName": "FlashGrenadePlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 170,
+          "SkillName": "OilGrenadePlayer",
+          "Condition": "SkillUses(\"OilGrenadePlayer\") >= SkillUses(\"ToxicGrenadePlayer\") && SkillUses(\"OilGrenadePlayer\") >= SkillUses(\"ExplosiveGrenadePlayer\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 0.6,
+          "AimPullback": 80.0
+        },
+        {
+          "Priority": 160,
+          "SkillName": "ExplosiveGrenadePlayer",
+          "Condition": "SkillUses(\"ExplosiveGrenadePlayer\") >= SkillUses(\"ToxicGrenadePlayer\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 0.6,
+          "AimPullback": 80.0
+        },
+        {
+          "Priority": 150,
+          "SkillName": "ToxicGrenadePlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 0.6,
+          "AimPullback": 80.0
+        },
+        {
+          "Priority": 140,
+          "SkillName": "LightningArrowPlayer",
+          "Condition": "MonstersNearTarget(40) >= 1",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 130,
+          "SkillName": "MeleeCrossbowPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 120,
+          "SkillName": "MeleeBowPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    },
+
+    {
+      "Name": "Grenades - Normal (White/Magic)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 100,
+          "SkillName": "ContagionPlayer",
+          "Condition": "!TargetHasBuff(\"contagion\") && !AnyNearTargetHasBuff(\"contagion\", 15) && MonstersNearTarget(40) >= 1",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 90,
+          "SkillName": "FlashGrenadePlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 80,
+          "SkillName": "OilGrenadePlayer",
+          "Condition": "SkillUses(\"OilGrenadePlayer\") >= SkillUses(\"ToxicGrenadePlayer\") && SkillUses(\"OilGrenadePlayer\") >= SkillUses(\"ExplosiveGrenadePlayer\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 0.6,
+          "AimPullback": 80.0
+        },
+        {
+          "Priority": 70,
+          "SkillName": "ExplosiveGrenadePlayer",
+          "Condition": "SkillUses(\"ExplosiveGrenadePlayer\") >= SkillUses(\"ToxicGrenadePlayer\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 0.6,
+          "AimPullback": 80.0
+        },
+        {
+          "Priority": 60,
+          "SkillName": "ToxicGrenadePlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 0.6,
+          "AimPullback": 80.0
+        },
+        {
+          "Priority": 50,
+          "SkillName": "LightningArrowPlayer",
+          "Condition": "MonstersNearTarget(40) >= 1",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 40,
+          "SkillName": "MeleeCrossbowPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 30,
+          "SkillName": "MeleeBowPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    }
+
+  ]
+}

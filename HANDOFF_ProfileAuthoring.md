@@ -113,7 +113,7 @@ Cast history: `RecentlyCast(skill, ms)`, `RecentlyCastOn(skill, ms)` (this targe
 Ground effects with no entity: `GroundSlotsFree(skill)` (limit and duration from the skill's stats), `SkillLimit(skill)`, `SkillDurationMs(skill)`, `SkillStat(skill, stat)`, and the manual `GroundCovered(skill, range, durationMs, limit)`, `ActiveGround(skill,
 durationMs, limit)`. Semantics: the newest `limit` placements, each expiring after `durationMs`.
 
-Skill state: `SkillEquipped(n)`, `SkillCanUse(n)`, `SkillStage(n)`, `SkillUses(n)`,
+Skill state: `IsChannelling(actionName)` (player is mid-ability and the current action name contains the text; Oil Barrage is `ElectricSpit`, use it so a channel survives spending its own resource: `PowerCharges >= 3 || IsChannelling("ElectricSpit")`), `SkillEquipped(n)`, `SkillCanUse(n)`, `SkillStage(n)`, `SkillUses(n)`,
 `SkillReleasing(n, releaseStage)`, `MinionSkillReady(path, skill)`, `ShapeHits`, `ShapeScore`.
 
 Target modes: `LogicalTarget`, `BestCluster` (centre of the densest pack), `BestHits` (needs a Shape, picks the

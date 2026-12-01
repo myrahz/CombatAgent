@@ -58,7 +58,7 @@ namespace CombatAgent.Core.Combat.Context
             TargetMode.ContagionNeedsDrain => PickComboTarget(drain: true,  contagion: false, needClearShot: false),
             TargetMode.DrainNeedsContagion => PickComboTarget(drain: false, contagion: true,  needClearShot: true),
             TargetMode.FreshClearShot      => PickComboTarget(drain: false, contagion: false, needClearShot: true),
-            TargetMode.NearestPrimed       => PickMarkedTarget(StunIndicator.IsPrimed),
+            TargetMode.NearestPrimed       => PickMarkedTarget(StunIndicator.IsPrimed, PrimedTargetMaxRange),
             TargetMode.NearestCullMarked   => PickMarkedTarget(StunIndicator.IsMarkedForCull),
             TargetMode.NearestMarkDebuff   => PickMarkedTarget(e => EntityHasBuff(e, "freezing_mark") || EntityHasBuff(e, "voltaic_mark"), MarkDebuffMaxRange),
             _                         => LogicalTarget,
@@ -69,6 +69,8 @@ namespace CombatAgent.Core.Combat.Context
         // Candidates beyond this distance from the player are ignored, so a rule never aims at a
         // primed monster on the far side of the screen that the skill cannot reach.
         private const float PrimedMaxRange = 80f;
+        // Wing Blast's reach: its CircleAhead shape (25 ahead, radius 20) ends about 45 units out.
+        private const float PrimedTargetMaxRange = 45f;
         // Cross Slash is a melee skill, so a marked monster further away than this is not worth walking to.
         private const float MarkDebuffMaxRange = 40f;
 
@@ -78,11 +80,21 @@ namespace CombatAgent.Core.Combat.Context
         {
             if (NearbyAlive == null || Player == null) return null;
 
-            if (LogicalTarget != null && IsHostileMonster(LogicalTarget) && hasMark(LogicalTarget))
-                return LogicalTarget;
-
             var origin = Player.GridPos;
             float maxSq = maxRange * maxRange;
+
+            // The range cap applies to the current target too. It used to be returned as-is, so a
+            // marked boss 60-85 units away was still picked and the rule's reach was ignored.
+            if (LogicalTarget != null && IsHostileMonster(LogicalTarget) && hasMark(LogicalTarget))
+            {
+                try
+                {
+                    if (Vector2.DistanceSquared(origin, LogicalTarget.GridPos) <= maxSq)
+                        return LogicalTarget;
+                }
+                catch { /* fall through to the scan */ }
+            }
+
             Entity best = null;
             float bestSq = float.MaxValue;
             foreach (var e in NearbyAlive)

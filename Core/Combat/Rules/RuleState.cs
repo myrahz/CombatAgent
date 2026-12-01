@@ -625,6 +625,25 @@ namespace CombatAgent.Core.Combat.Rules
             var skill = _ctx.Skills?.FirstOrDefault(s => s.Name == name);
             return skill?.CanUse ?? false;
         }
+        // True while the player is mid-ability and the current action's name contains the given text
+        // (case-insensitive). Channelled skills show up under their animation action, for example
+        // Oil Barrage is "ElectricSpit". Use it to keep a channel going after the resource that
+        // started it is spent:  "PowerCharges >= 3 || IsChannelling(\"ElectricSpit\")".
+        // Read live from the player's actor each call; returns false when it cannot be read.
+        public bool IsChannelling(string actionName)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(actionName)) return false;
+                var player = _ctx.Player;
+                if (player == null || !player.TryGetComponent<Actor>(out var actor)) return false;
+                if (!actor.Action.HasFlag(ActionFlags.UsingAbility)) return false;
+                var type = actor.CurrentAction?.ActionType.ToString();
+                return type != null && type.IndexOf(actionName, StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+            catch { return false; }
+        }
+
 
         // Current stage of a staged skill: channel progress (Snipe runs 0..20), reload step
         // (crossbow ammo skills sit at 3 when a reload is due), or deployed-object count for

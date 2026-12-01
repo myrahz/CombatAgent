@@ -142,7 +142,7 @@ A rule is one JSON object, or one entry under Rules > Rule Groups in the HUD.
 | Around you | `NearbyMonsters(r)` (includes the target), `ConeMonsters(angle, r)`, `NearbyCorpse(r)`, `AnyNearbyShocked(r)`, `AnyNearbyHasBuff(b, r)` |
 | Around the target | `MonstersNearTarget(r)` (does not count the target), `AnyNearTargetHasBuff(b, r)` |
 | Cast history | `RecentlyCast(skill, ms)`, `RecentlyCastOn(skill, ms)` (same target only), `LastCast(skill)` |
-| Skill state | `SkillEquipped(n)`, `SkillCanUse(n)`, `SkillStage(n)`, `SkillUses(n)`, `SkillReleasing(n, stage)`, `GroundSlotsFree(n)`, `SkillStat(n, stat)` |
+| Skill state | `SkillEquipped(n)`, `SkillCanUse(n)`, `SkillStage(n)`, `SkillUses(n)`, `SkillReleasing(n, stage)`, `IsChannelling(action)`, `GroundSlotsFree(n)`, `SkillStat(n, stat)` |
 | Settings | `ComboRange` |
 
 `HANDOFF_ProfileAuthoring.md` has the full list, the evaluator order and measured skill timings.

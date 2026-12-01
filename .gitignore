@@ -379,3 +379,14 @@ Routines/InfusedSorc.zip
 Routines/LightningArrow.zip
 Routines/LightSpear (2).zip
 Routines/LightSpear.zip
+
+# Profiles: ignore everything except the rule-based ones
+Profiles/*
+!Profiles/Default.json
+!Profiles/ChronomancerCampaign.json
+!Profiles/GlacialMonk.json
+!Profiles/ShapeshiftDruid.json
+!Profiles/StormMonk.json
+
+# Local recordings
+Recordings/

@@ -124,7 +124,7 @@ namespace CombatAgent.Core.Combat
 
             try
             {
-                RefreshSkills();
+                RefreshSkills(evt.Final ? "skills panel closed" : null);
             }
             catch (Exception ex)
             {
@@ -135,9 +135,9 @@ namespace CombatAgent.Core.Combat
         // Re-reads the skill bar only. Safe to call repeatedly: SkillHandler.Initialize
         // keeps the existing table when the bar cannot be read, and rewrites the settings
         // list only when the set of skills actually changed.
-        protected virtual void RefreshSkills()
+        protected virtual void RefreshSkills(string logReason = null)
         {
-            SkillHandler.Initialize();
+            SkillHandler.Initialize(logReason);
         }
 
         protected virtual void OnTickActive() { }

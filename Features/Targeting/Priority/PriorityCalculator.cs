@@ -9,6 +9,8 @@ using ExileCore2.Shared.Enums;
 using CombatAgent.Core.Events;
 using CombatAgent.Core.Events.Events;
 
+using CombatAgent.Features.Targeting.EntityInformation;
+
 namespace CombatAgent.Features.Targeting.Priority
 {
     public class PriorityCalculator
@@ -239,8 +241,7 @@ namespace CombatAgent.Features.Targeting.Priority
                     .ValidEntitiesByType[EntityType.Monster]
                     .Any(x =>
                         x != entity &&
-                        x.IsAlive &&
-                        x.IsTargetable &&
+                        MonsterFilter.IsCountable(x) &&
                         Vector2.Distance(x.GridPos, entity.GridPos) <= CONTAGION_SPREAD_RADIUS);
 
                 if (!hasNeighbour)
@@ -301,8 +302,7 @@ namespace CombatAgent.Features.Targeting.Priority
                     .ValidEntitiesByType[EntityType.Monster]
                     .Any(x =>
                         x != entity &&
-                        x.IsAlive &&
-                        x.IsTargetable &&
+                        MonsterFilter.IsCountable(x) &&
                         Vector2.Distance(x.GridPos, entity.GridPos) <= ED_CHAIN_RADIUS &&
                         HasEssenceDrainDebuff(x) &&
                         HasContagionDebuff(x));
@@ -318,8 +318,7 @@ namespace CombatAgent.Features.Targeting.Priority
                     .ValidEntitiesByType[EntityType.Monster]
                     .Count(x =>
                         x != entity &&
-                        x.IsAlive &&
-                        x.IsTargetable &&
+                        MonsterFilter.IsCountable(x) &&
                         Vector2.Distance(x.GridPos, entity.GridPos) <= radius);
             }
             catch { return 0; }

@@ -130,6 +130,8 @@ namespace CombatAgent.Core.Events
     // combat tick, so nothing on the routine's own tick path can observe it.
     public class SkillsRefreshEvent
     {
+        // True for the single reading taken when the panel closes. Only that one is logged.
+        public bool Final { get; set; }
     }
 
     public class SkillUsedEvent

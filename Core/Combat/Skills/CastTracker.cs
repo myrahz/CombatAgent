@@ -2,6 +2,7 @@ using ExileCore2.PoEMemory.MemoryObjects;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace CombatAgent.Core.Combat.Skills
 {
@@ -20,12 +21,75 @@ namespace CombatAgent.Core.Combat.Skills
         // the per-routine rotation counter the hardcoded routines keep.
         public string LastSkill { get; private set; }
 
-        public void Record(Entity target, string skillName)
+        // Where (grid position) and when each skill was last aimed. Lets a rule treat a
+        // ground effect that has no entity of its own (e.g. Volcano) as "still down there".
+        private readonly Dictionary<string, List<(Vector2 pos, long time)>> _placements = new();
+        private const long PlacementHistoryMs = 120_000;
+
+        // What a Record call overwrote, so the call can be undone if the cast never happened.
+        public class CastToken
         {
-            _globalTimes[skillName] = Environment.TickCount64;
+            internal string Skill;
+            internal long Time;
+            internal long? PrevGlobal;
+            internal string PrevLastSkill;
+            internal long TargetAddr;
+            internal long? PrevTarget;
+            internal bool HadTarget;
+            internal bool HadPlacement;
+        }
+
+        public CastToken Record(Entity target, string skillName)
+        {
+            long now = Environment.TickCount64;
+            var token = new CastToken
+            {
+                Skill = skillName,
+                Time = now,
+                PrevGlobal = _globalTimes.TryGetValue(skillName, out var pg) ? pg : null,
+                PrevLastSkill = LastSkill,
+            };
+            _globalTimes[skillName] = now;
             LastSkill = skillName;
-            if (target == null) return;
-            _times[(target.Address, skillName)] = Environment.TickCount64;
+            if (target == null) return token;
+            try
+            {
+                if (!_placements.TryGetValue(skillName, out var list))
+                    _placements[skillName] = list = new List<(Vector2, long)>();
+                list.RemoveAll(e => now - e.time > PlacementHistoryMs);
+                list.Add((target.GridPos, now));
+                token.HadPlacement = true;
+            }
+            catch { }
+            token.HadTarget = true;
+            token.TargetAddr = target.Address;
+            token.PrevTarget = _times.TryGetValue((target.Address, skillName), out var pt) ? pt : null;
+            _times[(target.Address, skillName)] = now;
+            return token;
+        }
+
+        // Undoes a Record whose cast turned out never to start, so a press that did nothing
+        // stops blocking the retry. Only restores what that call overwrote, and only if nothing
+        // newer has been recorded for the same skill since.
+        public void Retract(CastToken t)
+        {
+            if (t == null) return;
+            if (_globalTimes.TryGetValue(t.Skill, out var g) && g == t.Time)
+            {
+                if (t.PrevGlobal.HasValue) _globalTimes[t.Skill] = t.PrevGlobal.Value;
+                else _globalTimes.Remove(t.Skill);
+                if (LastSkill == t.Skill) LastSkill = t.PrevLastSkill;
+            }
+            if (t.HadPlacement && _placements.TryGetValue(t.Skill, out var list))
+            {
+                int i = list.FindLastIndex(e => e.time == t.Time);
+                if (i >= 0) list.RemoveAt(i);
+            }
+            if (t.HadTarget && _times.TryGetValue((t.TargetAddr, t.Skill), out var pt) && pt == t.Time)
+            {
+                if (t.PrevTarget.HasValue) _times[(t.TargetAddr, t.Skill)] = t.PrevTarget.Value;
+                else _times.Remove((t.TargetAddr, t.Skill));
+            }
         }
 
         public bool WasRecentlyCast(Entity target, string skillName, double cooldownMs)
@@ -41,6 +105,38 @@ namespace CombatAgent.Core.Combat.Skills
             _globalTimes.TryGetValue(skillName, out var t) &&
             Environment.TickCount64 - t < cooldownMs;
 
+        // Ground effects with a limit (Volcano etc.) keep only the newest `limit` placements;
+        // casting past the limit removes the oldest. A placement also expires after durationMs.
+        // True if origin lies within range of a placement that is still active under those rules.
+        public bool IsCoveredByPlacement(string skillName, Vector2 origin, double range, double durationMs, int limit)
+        {
+            if (!_placements.TryGetValue(skillName, out var list) || list.Count == 0) return false;
+            long now = Environment.TickCount64;
+            double r2 = range * range;
+            int seen = 0;
+            for (int i = list.Count - 1; i >= 0 && seen < Math.Max(1, limit); i--, seen++)
+            {
+                var e = list[i];
+                if (now - e.time >= durationMs) break; // older ones are expired too
+                if (Vector2.DistanceSquared(origin, e.pos) <= r2) return true;
+            }
+            return false;
+        }
+
+        // Number of placements still active under the same rules.
+        public int ActivePlacements(string skillName, double durationMs, int limit)
+        {
+            if (!_placements.TryGetValue(skillName, out var list)) return 0;
+            long now = Environment.TickCount64;
+            int n = 0;
+            for (int i = list.Count - 1; i >= 0 && n < Math.Max(1, limit); i--)
+            {
+                if (now - list[i].time >= durationMs) break;
+                n++;
+            }
+            return n;
+        }
+
         // Remove entries for entities no longer alive (called once per tick).
         public void Cleanup(IEnumerable<Entity> aliveEntities)
         {
@@ -53,6 +149,7 @@ namespace CombatAgent.Core.Combat.Skills
         {
             _times.Clear();
             _globalTimes.Clear();
+            _placements.Clear();
             LastSkill = null;
         }
     }

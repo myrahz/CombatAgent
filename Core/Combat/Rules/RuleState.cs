@@ -2,6 +2,7 @@
 using ExileCore2.PoEMemory.MemoryObjects;
 using ExileCore2.Shared.Enums;
 using CombatAgent.Core.Combat.Context;
+using CombatAgent.Features.Targeting.EntityInformation;
 using System.Linq;
 using System.Numerics;
 using System;
@@ -35,6 +36,12 @@ namespace CombatAgent.Core.Combat.Rules
 
         private Entity Target => _targetOverride ?? _ctx.LogicalTarget;
 
+        // Monsters inside the current rule's Shape at its best aim point, and the elite-weighted
+        // score. Set by RuleEvaluator per rule; 0 when the rule has Shape None.
+        // Usable in conditions, e.g. "ShapeHits >= 4 || (TargetIsElite && ShapeHits >= 1)".
+        public int ShapeHits { get; internal set; }
+        public float ShapeScore { get; internal set; }
+
         // ---- Player state ----
 
         public int PowerCharges => _ctx.PowerCharges;
@@ -54,6 +61,24 @@ namespace CombatAgent.Core.Combat.Rules
                 if (!player.TryGetComponent<Buffs>(out var buffs) || buffs.BuffsList == null) return 0;
                 var buff = buffs.BuffsList.FirstOrDefault(b => b?.Name == buffName);
                 return buff?.BuffCharges ?? 0;
+            }
+            catch { return 0; }
+        }
+
+        // Seconds left on a player buff, e.g. BuffTimeLeft("freezing_mark_damage_buff") < 3.
+        // 0 when the buff is absent, so "< n" is also true for a missing buff. Buffs with no expiry
+        // (heralds, auras) report 9999.
+        public double BuffTimeLeft(string buffName)
+        {
+            var player = _ctx.Player;
+            if (player == null) return 0;
+            try
+            {
+                if (!player.TryGetComponent<Buffs>(out var buffs) || buffs.BuffsList == null) return 0;
+                var buff = buffs.BuffsList.FirstOrDefault(b => b?.Name == buffName);
+                if (buff == null) return 0;
+                float t = buff.Timer;
+                return float.IsInfinity(t) || float.IsNaN(t) ? 9999 : t;
             }
             catch { return 0; }
         }
@@ -116,6 +141,21 @@ namespace CombatAgent.Core.Combat.Rules
             }
         }
 
+        // Strength of the Shock on the target, as the % extra damage it takes: 20 for a 20% shock,
+        // 0 when it is not shocked. The shocked buff itself carries no magnitude; it lives in the
+        // monster's stats (BaseDamageTakenPctFromShock).
+        // Use in conditions like: TargetShockPct < 40
+        public int TargetShockPct
+        {
+            get
+            {
+                var t = Target;
+                if (t == null) return 0;
+                try { return t.Stats.TryGetValue(GameStat.BaseDamageTakenPctFromShock, out var v) ? v : 0; }
+                catch { return 0; }
+            }
+        }
+
         public bool TargetHasBuff(string name)
         {
             var t = Target;
@@ -159,6 +199,16 @@ namespace CombatAgent.Core.Combat.Rules
         }
 
         public bool TargetIsCullable => Target != null && IsCullableEntity(Target);
+
+        // True while the target shows the "primed for stun" icon (stun_indicator.ao attached to it).
+        // The game spawns that effect only while the skill/support that uses it is equipped, so this is
+        // also false for every monster when that gem is not slotted. See StunIndicator.
+        // Use in conditions like: TargetIsPrimedForStun
+        public bool TargetIsPrimedForStun => Target != null && StunIndicator.IsPrimed(Target);
+
+        // True while the target shows the Killing Palm cull icon (culling_Indicator.ao attached to it).
+        // Only exists while the relevant gem is equipped. Use in conditions like: TargetMarkedForCull
+        public bool TargetMarkedForCull => Target != null && StunIndicator.IsMarkedForCull(Target);
 
         // ---- Spatial queries (use double params so integer literals work without suffix) ----
 
@@ -219,6 +269,55 @@ namespace CombatAgent.Core.Combat.Rules
                 Vector2.DistanceSquared(player.GridPos, e.GridPos) <= rangeSqf &&
                 HasShockedBuff(e));
         }
+
+        // Monsters primed for stun within range of the player (includes the target).
+        // Use in conditions like: NearbyPrimedForStun(30) >= 2
+        public int NearbyPrimedForStun(double range)
+        {
+            var player = _ctx.Player;
+            if (player == null) return 0;
+            float rangeSqf = (float)(range * range);
+            int count = 0;
+            foreach (var e in _ctx.NearbyAlive)
+            {
+                if (Vector2.DistanceSquared(player.GridPos, e.GridPos) <= rangeSqf && StunIndicator.IsPrimed(e)) count++;
+            }
+            return count;
+        }
+
+        public bool AnyNearbyPrimedForStun(double range) => NearbyPrimedForStun(range) > 0;
+
+        // Primed monsters within range of the target, not counting the target itself.
+        public int PrimedNearTarget(double range)
+        {
+            var t = Target;
+            if (t == null) return 0;
+            float rangeSqf = (float)(range * range);
+            long targetAddr = t.Address;
+            int count = 0;
+            foreach (var e in _ctx.NearbyAlive)
+            {
+                if (e.Address == targetAddr) continue;
+                if (Vector2.DistanceSquared(t.GridPos, e.GridPos) <= rangeSqf && StunIndicator.IsPrimed(e)) count++;
+            }
+            return count;
+        }
+
+        // Monsters showing the Killing Palm cull icon within range of the player (includes the target).
+        public int NearbyMarkedForCull(double range)
+        {
+            var player = _ctx.Player;
+            if (player == null) return 0;
+            float rangeSqf = (float)(range * range);
+            int count = 0;
+            foreach (var e in _ctx.NearbyAlive)
+            {
+                if (Vector2.DistanceSquared(player.GridPos, e.GridPos) <= rangeSqf && StunIndicator.IsMarkedForCull(e)) count++;
+            }
+            return count;
+        }
+
+        public bool AnyNearbyMarkedForCull(double range) => NearbyMarkedForCull(range) > 0;
 
         public bool HasCullableElite(double range)
         {
@@ -455,6 +554,58 @@ namespace CombatAgent.Core.Combat.Rules
         public bool RecentlyCast(string skillName, double cooldownMs) =>
             _ctx.CastTracker?.WasRecentlyCastAnywhere(skillName, cooldownMs) ?? false;
 
+        // For limited ground effects with no entity (Volcano). True if ANY ONE of the newest
+        // `limit` placements still active (within durationMs) is near the current target. It does
+        // NOT wait for `limit` placements, so with one placement down it is already true and a
+        // second is never cast. To fill every slot use GroundSlotsFree(skill) > 0, which reads
+        // the limit and duration from the skill's own stats.
+        public bool GroundCovered(string skillName, double range, double durationMs, int limit)
+        {
+            var t = Target;
+            if (t == null) return false;
+            return _ctx.CastTracker?.IsCoveredByPlacement(skillName, t.GridPos, range, durationMs, limit) ?? false;
+        }
+
+        // How many placements of skillName are currently active (same limit/duration rules).
+        public int ActiveGround(string skillName, double durationMs, int limit) =>
+            _ctx.CastTracker?.ActivePlacements(skillName, durationMs, limit) ?? 0;
+
+        // ---- Ground effects: limit and duration read from the skill itself ----
+
+        // Reads a skill stat (GameStat enum name, e.g. "BaseLimit") from the live actor skill.
+        // Returns 0 when the skill or stat is absent.
+        public double SkillStat(string skillName, string stat)
+        {
+            if (!Enum.TryParse<GameStat>(stat, out var gs)) return 0;
+            return global::CombatAgent.Core.Combat.Skills.ActorSkillReader.TryGetStat(_ctx.Player, skillName, gs, out var v) ? v : 0;
+        }
+
+        // Max placements of a limited ground skill. The limit support (Overabundance) shows up
+        // as BaseLimit = 1 on the skill, on top of the skill's own single placement: 1 + BaseLimit.
+        public int SkillLimit(string skillName) => 1 + (int)Math.Max(0, SkillStat(skillName, "BaseLimit"));
+
+        // How long a placement lasts, counted from the press: SkillEffectDuration (already
+        // includes the limit support's duration cut) plus the cast time before the effect starts.
+        // Falls back to 4000 ms when the stat cannot be read.
+        public double SkillDurationMs(string skillName)
+        {
+            double d = SkillStat(skillName, "SkillEffectDuration");
+            if (d <= 0) d = 4000;
+            return d + SkillStat(skillName, "SpellCastDurationMs");
+        }
+
+        // How many more placements fit before the skill's limit is reached.
+        //   GroundSlotsFree("VolcanoPlayer") > 0
+        public int GroundSlotsFree(string skillName)
+        {
+            int limit = SkillLimit(skillName);
+            return limit - ActiveGround(skillName, SkillDurationMs(skillName), limit);
+        }
+
+        // The Combo Range menu setting (grid units). Use it in conditions instead of a literal, so
+        // every profile follows the one setting: TargetDistance <= ComboRange
+        public double ComboRange => CombatAgent.Instance?.Settings?.Combat?.ComboRange?.Value ?? 55f;
+
         // True if skillName was the single most recent cast, at any target. Two rules that each
         // require the other's skill to have been the last cast alternate strictly, which is how
         // a profile expresses an A/B rotation. If one of the pair is on cooldown, give it a
@@ -481,8 +632,34 @@ namespace CombatAgent.Core.Combat.Rules
         // Returns 0 when the skill is not on the bar, so a missing skill never wedges a rule.
         public int SkillStage(string name)
         {
-            try { return _ctx.Skills?.FirstOrDefault(s => s.Name == name)?.Skill?.SkillUseStage ?? 0; }
-            catch { return 0; }
+            // See ActorSkillReader: the skill bar can hand back the idle duplicate of a skill.
+            int best = 0;
+            try { best = _ctx.Skills?.FirstOrDefault(s => s.Name == name)?.Skill?.SkillUseStage ?? 0; } catch { }
+            int live = global::CombatAgent.Core.Combat.Skills.ActorSkillReader.MaxStage(_ctx.Player, name);
+            return live > best ? live : best;
+        }
+
+        // Charge-and-release skills (Ember Fusillade). The stage climbs while charging and is
+        // released at releaseStage, after which it FALLS back to idle as the volley fires. A plain
+        // "stage < releaseStage" rule cannot tell those apart, so mid-volley it matched again at
+        // stage 10 and re-pressed the skill, recharging it instead of letting it finish.
+        // This latches once the stage reaches releaseStage and stays true until it is back at the
+        // idle stage (<= 3) or MaxReleaseMs has passed. Call it first in the condition so every
+        // tick observes the stage.
+        private static readonly System.Collections.Generic.Dictionary<string, long> _releaseLatch = new();
+        private const long MaxReleaseMs = 4000;
+
+        public bool SkillReleasing(string name, int releaseStage)
+        {
+            int stage = SkillStage(name);
+            long now = System.Environment.TickCount64;
+            if (_releaseLatch.TryGetValue(name, out long since))
+            {
+                if (stage <= 3 || now - since > MaxReleaseMs) { _releaseLatch.Remove(name); return false; }
+                return true;
+            }
+            if (stage >= releaseStage) { _releaseLatch[name] = now; return true; }
+            return false;
         }
 
         // Remaining charges of a cooldown-with-uses skill (grenades). Returns 0 when the skill

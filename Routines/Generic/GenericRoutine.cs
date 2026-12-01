@@ -57,6 +57,34 @@ namespace CombatAgent.Routines.Generic
         private bool _animationStarted;
         private long _pressTimestamp;
 
+        // Every press is recorded in the cast tracker straight away (the recast guards need that
+        // at once: without it Volcano was pressed four times in 0.6 s), but provisionally. Each
+        // press is also kept as a "pending" entry until the actor shows the cast began - which,
+        // when the character is still animating something else, can be well after the press, and
+        // the game still runs it (a queued press survives the key coming up). If a cast never
+        // shows within PENDING_CONFIRM_MS the record is retracted, so a press that did nothing
+        // stops blocking its own retry.
+        private class PendingCast
+        {
+            public string Skill;
+            public Entity Aim;
+            public long PressMs;
+            public int BaseStage;
+            public bool ActingAtPress;
+            public CastTracker.CastToken Token;
+        }
+        private readonly List<PendingCast> _pending = new();
+        private const long PENDING_CONFIRM_MS = 1200;
+
+        // How long each skill took to start after its press (late starts included), newest last.
+        // The rotation holds a pressed key for ~125% of the 75th percentile of these before it
+        // moves on: Volcano and Frost Bomb start in ~100 ms, Contagion and Essence Drain in
+        // ~200-450 ms.
+        private readonly Dictionary<string, List<long>> _startLatencies = new();
+        private const long DEFAULT_START_WAIT_MS = 250;
+        private const long MIN_START_WAIT_MS = 150;
+        private const long MAX_START_WAIT_MS = 700;
+
         // Phase 1 ceiling: how long to let a press prove itself before assuming it did not
         // take and going back to the rules. This is input-registration latency (a few frames
         // plus the action appearing in Actor.Action), not animation length. It used to be
@@ -121,6 +149,8 @@ namespace CombatAgent.Routines.Generic
             var rules = CombatAgent.Instance?.Settings?.Rules;
             if (rules != null)
                 rules.ActiveProfile.OnValueSelected += OnProfileSelected;
+            if (rules != null)
+                rules.ReloadProfile.OnPressed += OnReloadProfile;
 
             EventBus.Instance.Subscribe<RenderEvent>(HandleRender);
         }
@@ -129,7 +159,7 @@ namespace CombatAgent.Routines.Generic
         {
             try
             {
-                SkillHandler.Initialize();
+                SkillHandler.Initialize("routine start / area change");
                 RefreshProfileList();
 
                 var rules = CombatAgent.Instance?.Settings?.Rules;
@@ -158,12 +188,23 @@ namespace CombatAgent.Routines.Generic
             LoadProfile(profileName);
         }
 
+        // Reload without saving first, so a profile edited on disk can be pulled in. The dropdown
+        // path (OnProfileSelected) saves the menu over the file before loading, which would
+        // overwrite exactly the edits being loaded.
+        private void OnReloadProfile()
+        {
+            var name = CombatAgent.Instance?.Settings?.Rules?.ActiveProfile?.Value;
+            if (!string.IsNullOrEmpty(name))
+                LoadProfile(name);
+        }
+
         private void LoadProfile(string name)
         {
             var ruleGroups = CombatAgent.Instance?.Settings?.Rules?.RuleGroups;
             if (ruleGroups == null || string.IsNullOrEmpty(name)) return;
             _lastSavedJson = _profileManager.Load(name, ruleGroups);
             _loadedProfileName = name;
+            _diskChangeLogged = false;
             _lastAutoSaveMs = Environment.TickCount64;
         }
 
@@ -240,8 +281,11 @@ namespace CombatAgent.Routines.Generic
 
         protected override void ExecuteCombatTick()
         {
+            var recorder = CombatAgent.Instance?.Recorder;
+            UpdatePendingCast(recorder);
             if (CurrentTarget == null || _combatContext == null)
             {
+                if (recorder?.Active == true) recorder.LogIdle(_combatContext, "no_target", null);
                 SkillHandler.ReleaseAllSkills();
                 _activeCastSkill = null;
                 _animationStarted = false;
@@ -256,9 +300,27 @@ namespace CombatAgent.Routines.Generic
                 return;
 
             var customModes = CombatAgent.Instance?.Settings?.Rules?.CustomTargetModes?.Content;
+            _ruleEvaluator.HeldSkill = _heldSkill;
+            _ruleEvaluator.HeldSkillActive = _heldSkill != null && IsPlayerUsingAbility();
+            _ruleEvaluator.Trace = recorder?.Active == true ? new List<string>() : null;
             var result = _ruleEvaluator.Evaluate(_combatContext, _activeRules, SkillHandler.GetAllSkills(), customModes);
+            var trace = _ruleEvaluator.Trace;
+            _ruleEvaluator.Trace = null;
 
-            var nextSkill = result?.rule.SkillName.Value;
+            var nextSkill = result?.skillName;
+
+            // The decision is "this skill on this monster", and the monster is fixed HERE, before the
+            // cursor moves or any key goes down. See ResolveLockedAim.
+            Entity aim = null;
+            if (result != null)
+            {
+                aim = ResolveLockedAim(result.Value, recorder);
+
+                // A press that has not started yet will fire at wherever the cursor is when it
+                // does start. Do not send the cursor to a different monster until it has.
+                if (HasQueuedCastElsewhere(aim, recorder))
+                    return;
+            }
 
             // Only release held keys when switching to a different skill (or no skill).
             // Keeping the same key held across ticks lets channeling skills run uninterrupted.
@@ -268,9 +330,14 @@ namespace CombatAgent.Routines.Generic
                 _heldSkill = null;
             }
 
-            if (result == null) return;
+            if (result == null)
+            {
+                _lockSkill = null; _lockAim = null;
+                if (recorder?.Active == true) recorder.LogIdle(_combatContext, "no_rule_matched", trace);
+                return;
+            }
 
-            var aimScreenPos = GameController.IngameState.Camera.WorldToScreen(result.Value.aimTarget.Pos);
+            var aimScreenPos = GameController.IngameState.Camera.WorldToScreen(aim.Pos);
             if (aimScreenPos == Vector2.Zero) return;
 
             var screenPos = ApplyAimOffset(aimScreenPos, result.Value.rule);
@@ -280,18 +347,210 @@ namespace CombatAgent.Routines.Generic
             float tolerance = CombatAgent.Instance.Settings.Combat.CombatRange.Value;
             if (Vector2.Distance(ExileCore2.Input.MousePosition, screenPos) > tolerance) return;
 
-            var skillName = result.Value.rule.SkillName.Value;
+            var skillName = result.Value.skillName;
             var skill = SkillHandler.GetAllSkills().FirstOrDefault(s => s.Name == skillName);
             if (skill == null) return;
+
+            // The key is already down when the same skill wins again, i.e. a channel (or any held
+            // skill) that is simply still going. That is not a new cast: recording it would keep
+            // RecentlyCast() true for as long as the channel runs, and any rule guarded by
+            // !RecentlyCast would drop out and let a lower-priority skill cut the channel.
+            // Click-mode skills are re-pressed every tick, so each of those is a real cast.
+            bool continuing = _heldSkill == skillName && !skill.UseClick;
 
             CombatRenderer.LastSkillUsed = skillName;
             SkillMonitor.TrackUse(skill);
             SkillHandler.UseSkill(skillName);
-            _combatContext?.CastTracker?.Record(result.Value.aimTarget, skillName);
+            if (!continuing)
+            {
+                var pc = new PendingCast
+                {
+                    Skill = skillName,
+                    Aim = aim,
+                    PressMs = Environment.TickCount64,
+                    BaseStage = ActorSkillReader.MaxStage(GameController?.Player, skillName),
+                    ActingAtPress = IsPlayerUsingAbility(),
+                    Token = _combatContext?.CastTracker?.Record(aim, skillName),
+                };
+                _pending.Add(pc);
+                if (_pending.Count > 8) _pending.RemoveAt(0);
+                if (recorder?.Active == true)
+                    recorder.Event("press", new
+                    {
+                        skill = skillName,
+                        cursorPx = MathF.Round(Vector2.Distance(ExileCore2.Input.MousePosition, screenPos), 1),
+                        aimDist = MathF.Round(Vector2.Distance(GameController.Player.GridPos, aim.GridPos), 1),
+                        acting = pc.ActingAtPress,
+                        baseStage = pc.BaseStage,
+                        waitMs = StartWaitMs(skillName),
+                    });
+            }
+            if (recorder?.Active == true)
+            {
+                var rr = result.Value.rule;
+                recorder.LogDecision(_combatContext, skillName, rr.Priority.Value, rr.Condition.Value,
+                    rr.TargetMode.Value, aim, continuing, trace);
+            }
             _heldSkill = skillName;
             _activeCastSkill = skillName;
             _animationStarted = false;
             _pressTimestamp = Environment.TickCount64;
+        }
+
+        // ---- Aim lock ----
+        //
+        // A decision is "skill X on monster Y". Y is locked the moment X is chosen - before the
+        // cursor moves and before the key goes down - and stays Y for as long as X keeps being
+        // chosen, even if the rule's target mode would pick another monster on a later tick
+        // (nearest / most-neighbours / best-cluster orderings flip as monsters move). The lock
+        // ends when a different skill wins, Y is no longer usable, or AIM_LOCK_MAX_MS passes.
+        //
+        // The debuff-aware combo modes re-validate their pick every tick (the monster has to
+        // keep matching "has Essence Drain, no Contagion"), so they are exempt here and get a
+        // sticky preference inside CombatContext instead.
+        private string _lockSkill;
+        private Entity _lockAim;
+        private long _lockSinceMs;
+        private string _lastHoldKey;
+        private const long AIM_LOCK_MAX_MS = 3000;
+        private const long QUEUED_AIM_HOLD_MS = 450;
+        private const float QUEUED_AIM_MIN_SPLIT = 8f;   // grid units between the two aim points
+
+        private Entity ResolveLockedAim(
+            (SkillRule rule, Entity aimTarget, string skillName) decision,
+            global::CombatAgent.Features.Recording.CombatRecorder recorder)
+        {
+            var picked = decision.aimTarget;
+            string skillName = decision.skillName;
+
+            bool strict = Enum.TryParse<TargetMode>(decision.rule.TargetMode.Value, out var tm) && RuleEvaluator.IsStrictMode(tm);
+            if (strict)
+            {
+                _lockSkill = null; _lockAim = null;
+                return picked;
+            }
+
+            long now = Environment.TickCount64;
+            bool lockHolds = _lockSkill == skillName && _lockAim != null
+                             && now - _lockSinceMs < AIM_LOCK_MAX_MS && IsAimUsable(_lockAim);
+            if (lockHolds)
+            {
+                if (_lockAim.Address != picked.Address && recorder?.Active == true)
+                    recorder.Event("aim_locked", new { skill = skillName, keptPos = _lockAim.GridPos, wouldHavePos = picked.GridPos });
+                return _lockAim;
+            }
+
+            _lockSkill = skillName;
+            _lockAim = picked;
+            _lockSinceMs = now;
+            return picked;
+        }
+
+        private bool IsAimUsable(Entity e)
+        {
+            try
+            {
+                var player = GameController?.Player;
+                return e != null && e.IsValid && e.IsAlive && e.IsTargetable && player != null
+                       && Vector2.Distance(player.GridPos, e.GridPos) <= 80f;
+            }
+            catch { return false; }
+        }
+
+        // True when an earlier press is still waiting to start and was aimed at a clearly
+        // different spot. The game runs a queued press at the cursor position of the moment it
+        // starts, so moving the cursor now would send that cast to the new monster.
+        private bool HasQueuedCastElsewhere(Entity aim, global::CombatAgent.Features.Recording.CombatRecorder recorder)
+        {
+            if (aim == null || _pending.Count == 0) return false;
+            long now = Environment.TickCount64;
+            foreach (var p in _pending)
+            {
+                if (now - p.PressMs >= QUEUED_AIM_HOLD_MS || p.Aim == null) continue;
+                try
+                {
+                    if (p.Aim.Address == aim.Address) continue;
+                    if (Vector2.Distance(p.Aim.GridPos, aim.GridPos) <= QUEUED_AIM_MIN_SPLIT) continue;
+                }
+                catch { continue; }
+
+                string key = p.Skill + "@" + p.PressMs;
+                if (recorder?.Active == true && key != _lastHoldKey)
+                    recorder.Event("cursor_hold", new { waitingSkill = p.Skill, ageMs = now - p.PressMs });
+                _lastHoldKey = key;
+                return true;
+            }
+            return false;
+        }
+
+        // Per-skill grace period for a press to turn into a cast: 125% of the 75th-percentile
+        // start latency seen so far, within sane bounds. The default applies until three starts
+        // have been seen.
+        private long StartWaitMs(string skillName)
+        {
+            if (skillName == null || !_startLatencies.TryGetValue(skillName, out var l) || l.Count < 3)
+                return DEFAULT_START_WAIT_MS;
+            var sorted = l.OrderBy(x => x).ToList();
+            long p75 = sorted[(int)(sorted.Count * 0.75)];
+            return Math.Clamp((long)(p75 * 1.25), MIN_START_WAIT_MS, MAX_START_WAIT_MS);
+        }
+
+        // Settles every pending press each tick: confirmed once the actor shows that skill's cast
+        // began (however late), retracted from the cast tracker if it never does within
+        // PENDING_CONFIRM_MS. Confirmed latencies feed StartWaitMs.
+        private void UpdatePendingCast(global::CombatAgent.Features.Recording.CombatRecorder recorder)
+        {
+            if (_pending.Count == 0) return;
+            long now = Environment.TickCount64;
+            var player = GameController?.Player;
+            bool acting = IsPlayerUsingAbility();
+
+            for (int i = 0; i < _pending.Count; i++)
+            {
+                var p = _pending[i];
+                long waited = now - p.PressMs;
+
+                // Stage must have risen above where it stood at the press: Orb of Storms sits above
+                // stage 2 for as long as an orb is out, so "stage >= 3" alone would always pass.
+                int stage = ActorSkillReader.MaxStage(player, p.Skill);
+                bool started = (stage >= 3 && stage > p.BaseStage) || (!p.ActingAtPress && acting);
+
+                if (started)
+                {
+                    if (!_startLatencies.TryGetValue(p.Skill, out var l))
+                        _startLatencies[p.Skill] = l = new List<long>();
+                    l.Add(waited);
+                    if (l.Count > 12) l.RemoveAt(0);
+                    if (recorder?.Active == true)
+                        recorder.Event("cast_start", new { skill = p.Skill, latencyMs = waited, stage, actingAtPress = p.ActingAtPress });
+                    _pending.RemoveAt(i--);
+                    continue;
+                }
+
+                if (waited > PENDING_CONFIRM_MS)
+                {
+                    // Long-stale entries (combat paused for a while) are just discarded; a recent
+                    // one that never produced a cast is undone so it stops blocking its retry.
+                    if (waited < 5000) _combatContext?.CastTracker?.Retract(p.Token);
+                    if (recorder?.Active == true)
+                        recorder.Event("cast_never_started", new
+                        {
+                            skill = p.Skill,
+                            waitedMs = waited,
+                            stage,
+                            acting,
+                            moving = IsPlayerMoving(),
+                            actingAtPress = p.ActingAtPress,
+                        });
+                    _pending.RemoveAt(i--);
+                }
+            }
+        }
+
+        private bool IsPlayerMoving()
+        {
+            try { return GameController?.Player != null && GameController.Player.TryGetComponent<Actor>(out var a) && a.isMoving; }
+            catch { return false; }
         }
 
         // Advances the cast state machine and reports whether the routine may pick a skill
@@ -315,7 +574,7 @@ namespace CombatAgent.Routines.Generic
                 }
 
                 // Nothing happening yet. Give the keypress a few frames to register.
-                if (elapsed < ANIMATION_START_WAIT_MS)
+                if (elapsed < StartWaitMs(_activeCastSkill))
                     return false;
 
                 // It never took (skill went on cooldown, target moved out of range, the
@@ -415,14 +674,41 @@ namespace CombatAgent.Routines.Generic
 
             var current = _profileManager.Serialize(_loadedProfileName, ruleGroups);
             if (current == _lastSavedJson) return;
+            if (DiskChangedSinceLoad()) return;
 
             _lastSavedJson = _profileManager.Save(_loadedProfileName, ruleGroups);
+        }
+
+        // True when the profile file no longer matches what was loaded or last written - i.e. it
+        // was edited outside the menu. Saving then would silently overwrite that edit with the
+        // (older) menu contents, on every auto-save, profile switch and plugin reload. So the
+        // save is skipped; the "Reload Profile From Disk" button pulls the file in.
+        private bool _diskChangeLogged;
+
+        private bool DiskChangedSinceLoad()
+        {
+            if (string.IsNullOrEmpty(_loadedProfileName) || _lastSavedJson == null) return false;
+
+            var disk = _profileManager.ReadRaw(_loadedProfileName);
+            if (disk == null || disk == _lastSavedJson)
+            {
+                _diskChangeLogged = false;
+                return false;
+            }
+
+            if (!_diskChangeLogged)
+            {
+                _diskChangeLogged = true;
+                DebugWindow.LogMsg($"[RuleBasedRoutine] \"{_loadedProfileName}\" changed on disk; not overwriting it with the menu. Use Reload Profile From Disk to load it.");
+            }
+            return true;
         }
 
         private void ForceSave()
         {
             var ruleGroups = CombatAgent.Instance?.Settings?.Rules?.RuleGroups;
             if (ruleGroups == null || string.IsNullOrEmpty(_loadedProfileName)) return;
+            if (DiskChangedSinceLoad()) return;
             _lastSavedJson = _profileManager.Save(_loadedProfileName, ruleGroups);
         }
 
@@ -496,6 +782,8 @@ namespace CombatAgent.Routines.Generic
                 var rules = CombatAgent.Instance?.Settings?.Rules;
                 if (rules != null)
                     rules.ActiveProfile.OnValueSelected -= OnProfileSelected;
+                if (rules != null)
+                    rules.ReloadProfile.OnPressed -= OnReloadProfile;
                 EventBus.Instance.Unsubscribe<RenderEvent>(HandleRender);
                 _targetSelector?.Clear();
             }

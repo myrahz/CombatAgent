@@ -4,6 +4,7 @@ using ExileCore2.PoEMemory.MemoryObjects;
 using ExileCore2.Shared.Enums;
 using CombatAgent.Core.Combat.Skills;
 using CombatAgent.Features.Targeting;
+using CombatAgent.Features.Targeting.EntityInformation;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,6 +42,8 @@ namespace CombatAgent.Core.Combat.Context
         {
             _castTracker.Clear();
             _pathCache.Clear();
+            StunIndicator.Clear();
+            MonsterFilter.Clear();
         }
 
         private string GetPath(Entity e)
@@ -86,7 +89,7 @@ namespace CombatAgent.Core.Combat.Context
                         continue;
                     }
 
-                    if (e.IsAlive) nearbyAlive.Add(e);
+                    if (e.IsAlive) { if (MonsterFilter.IsCountable(e)) nearbyAlive.Add(e); }
                     else if (e.IsDead) nearbyDead.Add(e);
                 }
                 catch { }

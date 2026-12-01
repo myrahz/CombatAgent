@@ -1,6 +1,7 @@
 using ExileCore2.PoEMemory.Components;
 using ExileCore2.PoEMemory.MemoryObjects;
 using ExileCore2.Shared.Enums;
+using CombatAgent.Features.Targeting.EntityInformation;
 using System.Linq;
 
 namespace CombatAgent.Core.Combat.Rules
@@ -34,6 +35,8 @@ namespace CombatAgent.Core.Combat.Rules
         public bool IsFrozen   => HasBuff("frozen");
         public bool IsBurning  => HasBuff("ignited");
         public bool IsCullable => _hpPercent <= 0.1f;
+        public bool IsPrimedForStun => StunIndicator.IsPrimed(_e);
+        public bool IsMarkedForCull => StunIndicator.IsMarkedForCull(_e);
         public bool Always     => true;
     }
 }

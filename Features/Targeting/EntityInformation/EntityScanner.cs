@@ -225,13 +225,7 @@ namespace CombatAgent.Features.Targeting.EntityInformation
         {
             if (entity == null) return false;
 
-            return entity.IsValid &&
-                   entity.IsAlive &&
-                   !entity.IsDead &&
-                   entity.IsTargetable &&
-                   !entity.IsHidden &&
-                   entity.IsHostile &&
-                   !IsImmuneToAllDamage(entity);
+            return MonsterFilter.IsCountable(entity);
         }
 
         private bool IsEntityValid(Entity entity)

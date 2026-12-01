@@ -15,20 +15,35 @@ namespace CombatAgent.Settings;
 
 public class CombatAgentSettings : ISettings
 {
-    public ToggleNode Enable { get; set; } = new(false);
+    public ToggleNode Enable { get; set; } = new(true);
     public HotkeyNode PrecisionKey { get; set; } = new(Keys.None);
     public HotkeyNode PrecisionToggleKey { get; set; } = new(Keys.None);
     public RenderSettings Render { get; set; } = new();
     public TargetingSettings Targeting { get; set; } = new();
     public CombatSettings Combat { get; set; } = new();
     public RuleSettings Rules { get; set; } = new();
+    [Menu("Recording", "Session recorder for debugging rules. Bind a start and a stop key below, press start, fight, then press stop. Each recording writes two files to the Recordings folder next to the plugin DLL: rec_<time>.jsonl (every skill the character used plus every decision the rules made, with the targets and monster counts they saw) and rec_<time>.profile.json (a copy of the active profile at that moment). Use them to see why a rule did or did not fire. Recording runs even while the agent is idle, so manual play is captured too.")]
+    public RecordingSettings Recording { get; set; } = new();
+}
+
+[Submenu(CollapsedByDefault = false)]
+public class RecordingSettings
+{
+    [Menu("Start Recording Key", "Starts a new recording. Unbound by default: pick a key here")]
+    public HotkeyNode StartKey { get; set; } = new(Keys.None);
+
+    [Menu("Stop Recording Key", "Stops the recording and saves the files. Unbound by default: pick a key here")]
+    public HotkeyNode StopKey { get; set; } = new(Keys.None);
 }
 
 [Submenu(CollapsedByDefault = false)]
 public class RuleSettings
 {
     [Menu("Active Profile", "Select a profile to load; changes are auto-saved back to its JSON file")]
-    public ListNode ActiveProfile { get; set; } = new ListNode();
+    public ListNode ActiveProfile { get; set; } = new ListNode { Value = "ShapeshiftDruid" };
+
+    [Menu("Reload Profile From Disk", "Re-reads the active profile file and DISCARDS the rules currently in this menu. Selecting a profile in the list does the opposite: it saves the menu over the file first")]
+    public ButtonNode ReloadProfile { get; set; } = new ButtonNode();
 
     [Menu("Custom Target Modes", "Define named entity filters; reference by name in any rule's Target Mode field")]
     public ContentNode<TargetModeDef> CustomTargetModes { get; set; } = new ContentNode<TargetModeDef>
@@ -49,7 +64,7 @@ public class RuleSettings
 public class RenderSettings
 {
     public ToggleNode EnableRendering { get; set; } = new(true);
-    public ToggleNode ShowDebugInfo { get; set; } = new(false);
+    public ToggleNode ShowDebugInfo { get; set; } = new(true);
 
     [Menu("Show Terrain Debug", "Draws the terrain grid around the player. Expensive - for diagnosis only")]
     public ToggleNode ShowTerrainDebug { get; set; } = new(false);
@@ -79,14 +94,14 @@ public class RenderSettings
 [Submenu(CollapsedByDefault = true)]
 public class TargetingSettings
 {
-    public RangeNode<int> ScanRadius { get; set; } = new(100, 1, 500);
-    public RangeNode<float> MaxTargetRange { get; set; } = new(100f, 0f, 200f);
+    public RangeNode<int> ScanRadius { get; set; } = new(181, 1, 500);
+    public RangeNode<float> MaxTargetRange { get; set; } = new(148.467f, 0f, 200f);
 
     [Menu("Prioritize Current Target", "Require a clear weight advantage before switching away from the current target. Off = always take the highest weight")]
     public ToggleNode PrioritizeCurrentTarget { get; set; } = new(true);
 
     [Menu("Target Switch Threshold", "How much better a new target's weight must be before switching. Only used when Prioritize Current Target is on")]
-    public RangeNode<float> TargetSwitchThreshold { get; set; } = new(0.0f, 0.0f, 3.0f);
+    public RangeNode<float> TargetSwitchThreshold { get; set; } = new(1.209f, 0.0f, 3.0f);
 
     [Menu("Target Switch Cooldown", "Minimum seconds between target re-selections. 0 = re-evaluate every tick")]
     public RangeNode<float> TargetSwitchCooldown { get; set; } = new(0.0f, 0.0f, 3.0f);
@@ -98,14 +113,14 @@ public class TargetingSettings
     [Submenu(CollapsedByDefault = false)]
     public class LineOfSightSettings
     {
-        public ToggleNode RequireLineOfSight { get; set; } = new(true);
+        public ToggleNode RequireLineOfSight { get; set; } = new(false);
     }
 
     [Submenu(CollapsedByDefault = false)]
     public class PrioritySettings
     {
         public ToggleNode EnablePriorities { get; set; } = new(true);
-        public RangeNode<float> DistanceWeight { get; set; } = new(1.0f, 0f, 5f);
+        public RangeNode<float> DistanceWeight { get; set; } = new(1.299f, 0f, 5f);
 
         public HealthSettings Health { get; set; } = new();
         public RaritySettings Rarity { get; set; } = new();
@@ -113,7 +128,7 @@ public class TargetingSettings
         [Submenu(CollapsedByDefault = false)]
         public class HealthSettings
         {
-            public ToggleNode ConsiderHealth { get; set; } = new(true);
+            public ToggleNode ConsiderHealth { get; set; } = new(false);
             public ToggleNode PreferHigherHealth { get; set; } = new(false);
             public RangeNode<float> HealthWeight { get; set; } = new(1.0f, 0f, 5f);
         }
@@ -124,8 +139,8 @@ public class TargetingSettings
             public ToggleNode ConsiderRarity { get; set; } = new(true);
             public RangeNode<float> NormalWeight { get; set; } = new(1.0f, 0f, 10f);
             public RangeNode<float> MagicWeight { get; set; } = new(2.0f, 0f, 10f);
-            public RangeNode<float> RareWeight { get; set; } = new(3.0f, 0f, 10f);
-            public RangeNode<float> UniqueWeight { get; set; } = new(4.0f, 0f, 10f);
+            public RangeNode<float> RareWeight { get; set; } = new(5.497f, 0f, 10f);
+            public RangeNode<float> UniqueWeight { get; set; } = new(8.389f, 0f, 10f);
         }
     }
 
@@ -167,8 +182,11 @@ public class TargetingSettings
 [Submenu(CollapsedByDefault = true)]
 public class CombatSettings
 {
-    public RangeNode<float> CombatRange { get; set; } = new(50f, 1f, 1000f);
-    public ListNode AvailableStrategies { get; set; } = new ListNode();
+    public RangeNode<float> CombatRange { get; set; } = new(86.104f, 1f, 1000f);
+
+    [Menu("Combo Range", "Max distance (grid units) from the player for Contagion / Essence Drain combo targets and the ComboRange rule value. Shared by every profile.")]
+    public RangeNode<float> ComboRange { get; set; } = new(80f, 20f, 200f);
+    public ListNode AvailableStrategies { get; set; } = new ListNode { Value = "RuleBased" };
     public ContentNode<ActiveSkill> Skills { get; set; } = new ContentNode<ActiveSkill>()
     {
         EnableItemCollapsing = true,

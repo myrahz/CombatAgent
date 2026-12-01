@@ -1,8 +1,10 @@
-using ExileCore2.Shared.Attributes;
+﻿using ExileCore2.Shared.Attributes;
 using ExileCore2.Shared.Nodes;
+using ImGuiNET;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace CombatAgent.Core.Combat.Rules
 {
@@ -16,13 +18,13 @@ namespace CombatAgent.Core.Combat.Rules
         [Menu("Priority", "Higher priority rules are evaluated first")]
         public RangeNode<int> Priority { get; set; } = new(0, -100, 500);
 
-        [Menu("Skill Name", "Internal game skill name (e.g. FrostBombPlayer)")]
+        [Menu("Skill Name", "Internal game skill name (e.g. FrostBombPlayer). With Aim Object Path set you may list several separated by commas (first ready one is used) or leave it blank for any ready skill that has another rule in this profile")]
         public TextNode SkillName { get; set; } = new("");
 
         [Menu("Condition", "Boolean expression: Always | PowerCharges >= 3 | TargetIsElite | HasBuff(\"x\") | NearbyMonsters(40) >= 5")]
         public TextNode Condition { get; set; } = new("Always");
 
-        [Menu("Target Mode", "Built-in: LogicalTarget | BestCluster | NearestCorpse | NearestShocked | NearestCullable | or any custom mode name")]
+        [Menu("Target Mode", "Built-in: LogicalTarget | BestCluster | NearestCorpse | NearestShocked | NearestCullable | NearestPrimed | NearestCullMarked | NearestMarkDebuff | ContagionNeedsDrain | DrainNeedsContagion | FreshClearShot | or any custom mode name")]
         public TextNode TargetMode { get; set; } = new("LogicalTarget");
 
         [Menu("Applies To")]
@@ -43,6 +45,75 @@ namespace CombatAgent.Core.Combat.Rules
 
         [Menu("Aim Pullback", "Screen pixels to pull the aim point back toward the player after the lerp")]
         public RangeNode<float> AimPullback { get; set; } = new(0f, 0f, 500f);
+
+        // ---- Skill footprint (grid units) ----
+        // Describes the area the skill hits so Target Mode "BestHits" can pick the aim point that
+        // covers the most monsters, and so Min Hits / the ShapeHits condition value can gate the cast.
+        // Shape None leaves targeting exactly as before.
+
+        [Menu("Shape", "None | Line | Cone | CircleSelf | CircleTarget | CircleAhead (fixed distance in the aim direction)")]
+        public ListNode Shape { get; set; } = new ListNode
+        {
+            Values = new List<string> { "None", "Line", "Cone", "CircleSelf", "CircleTarget", "CircleAhead" },
+            Value = "None"
+        };
+
+        [Menu("Length", "Line: length. Cone: reach. CircleTarget: max cast range (0 = unlimited). CircleAhead: the fixed distance from you to the circle centre")]
+        public RangeNode<float> Length { get; set; } = new(40f, 0f, 200f);
+
+        [Menu("Width", "Line: full width of the rectangle")]
+        public RangeNode<float> Width { get; set; } = new(10f, 0f, 100f);
+
+        [Menu("Angle", "Cone: full spread in degrees")]
+        public RangeNode<float> Angle { get; set; } = new(90f, 0f, 360f);
+
+        [Menu("Radius", "CircleSelf / CircleTarget: radius. Cone: used as reach when Length is 0")]
+        public RangeNode<float> Radius { get; set; } = new(20f, 0f, 200f);
+
+        [Menu("Aim Object Path", "Aim at a non-monster entity instead of a monster, e.g. an ice crystal to detonate. Path fragment, e.g. OrbOfIce. The shape is then counted around that object (use CircleTarget: Radius = explosion radius, Length = max range to the object). Rule is skipped when no such object is nearby")]
+        public TextNode AimObjectPath { get; set; } = new("");
+
+        [Menu("Min Hits", "Rule is skipped unless the best aim hits at least this many monsters (0 = no gate)")]
+        public RangeNode<int> MinHits { get; set; } = new(0, 0, 50);
+
+        [Menu("Elite Weight", "Score a Rare/Unique counts for when choosing the aim point (White/Magic = 1)")]
+        public RangeNode<float> EliteWeight { get; set; } = new(3f, 1f, 20f);
+
+        // Draws this rule's shape in the world around the character while ticked. Not saved to
+        // the profile file: it is a tuning aid, not part of the rotation.
+        [Menu("Preview", "Draw this rule's shape around your character in the world")]
+        public ToggleNode Preview { get; set; } = new(false);
+
+        [Menu("Preview Aim", "Aim direction (grid-space degrees) used by the preview when no monster is nearby; otherwise it aims at the nearest hostile")]
+        public RangeNode<float> PreviewAim { get; set; } = new(0f, 0f, 360f);
+
+        // SkillName may hold several skills ("A, B, C") for rules that use Aim Object Path:
+        // the first one that is ready is used. Empty list = any ready skill (see RuleEvaluator).
+        public List<string> GetSkillNames()
+        {
+            var list = new List<string>();
+            var raw = SkillName?.Value;
+            if (string.IsNullOrWhiteSpace(raw)) return list;
+            foreach (var part in raw.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var n = part.Trim();
+                if (n.Length > 0) list.Add(n);
+            }
+            return list;
+        }
+
+        public SkillShape GetShape() =>
+            Enum.TryParse<SkillShape>(Shape?.Value, out var s) ? s : SkillShape.None;
+
+        public ShapeSpec GetShapeSpec() => new()
+        {
+            Shape       = GetShape(),
+            Length      = Length.Value,
+            Width       = Width.Value,
+            Angle       = Angle.Value,
+            Radius      = Radius.Value,
+            EliteWeight = EliteWeight.Value,
+        };
 
         // ---- compiled expression cache (not serialized) ----
 

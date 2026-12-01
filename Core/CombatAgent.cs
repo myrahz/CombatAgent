@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExileCore2;
@@ -16,7 +16,11 @@ namespace CombatAgent
         public static CombatAgent Instance;
 
         private IRoutine _activeRoutine;
+        private Features.Rendering.ShapePreview _shapePreview;
         private bool _isToggled;
+
+        // Session recorder (hotkey start/stop). Public so the routine can feed it decisions.
+        public Features.Recording.CombatRecorder Recorder { get; private set; }
 
         private CombatRoutineSelector _routineSelector;
         private bool _routineNeedsInit;
@@ -40,6 +44,11 @@ namespace CombatAgent
             {
                 Input.RegisterKey(Settings.PrecisionKey);
                 Input.RegisterKey(Settings.PrecisionToggleKey);
+                Input.RegisterKey(Settings.Recording.StartKey);
+                Input.RegisterKey(Settings.Recording.StopKey);
+                Settings.Recording.StartKey.OnValueChanged += () => Input.RegisterKey(Settings.Recording.StartKey);
+                Settings.Recording.StopKey.OnValueChanged += () => Input.RegisterKey(Settings.Recording.StopKey);
+                Recorder = new Features.Recording.CombatRecorder(GameController);
 
                 Settings.PrecisionKey.OnValueChanged += () => Input.RegisterKey(Settings.PrecisionKey);
                 Settings.PrecisionToggleKey.OnValueChanged += () =>
@@ -49,6 +58,7 @@ namespace CombatAgent
                 };
 
                 _routineSelector = new CombatRoutineSelector(GameController);
+                _shapePreview = new Features.Rendering.ShapePreview(GameController);
 
                 var availableRoutines = _routineSelector.GetAvailableRoutines();
                 Settings.Combat.AvailableStrategies.SetListValues(availableRoutines);
@@ -117,6 +127,12 @@ namespace CombatAgent
                 // panel, so ValidateUIState() is false for the whole time it is open.
                 CheckSkillsPanel();
 
+                // Recording hotkeys and the actor stream run before the UI gate and the agent
+                // gate: they must log what the character does even while the agent is idle.
+                if (Settings.Recording.StartKey.PressedOnce()) Recorder?.Start();
+                if (Settings.Recording.StopKey.PressedOnce()) Recorder?.Stop();
+                Recorder?.SampleActor(_isToggled || Input.GetKeyState(Settings.PrecisionKey));
+
                 if (!ValidateUIState()) return;
 
                 if (Settings.PrecisionToggleKey.PressedOnce())
@@ -145,6 +161,11 @@ namespace CombatAgent
         public override void Render()
         {
             if (!Settings.Render.EnableRendering) return;
+
+            // Before the IsInGame() gate on purpose: that gate is false while the HUD settings
+            // window is open, and the shape preview has to draw while a rule is being edited.
+            if (GameController?.InGame == true && GameController.Player != null)
+                _shapePreview?.Render(Graphics);
 
             // Handlers dereference the player. Publishing out of game meant an NRE per
             // frame, swallowed by the EventBus and logged.
@@ -229,7 +250,7 @@ namespace CombatAgent
             {
                 // Closing edge: the bar has settled, so take one final reading.
                 _lastSkillsRefreshMs = Environment.TickCount64;
-                EventBus.Instance.Publish(new SkillsRefreshEvent());
+                EventBus.Instance.Publish(new SkillsRefreshEvent { Final = true });
             }
 
             _skillsPanelWasOpen = isOpen;
@@ -289,6 +310,8 @@ namespace CombatAgent
         public override void Dispose()
         {
             DisposeRoutine();
+            Recorder?.Dispose();
+            _shapePreview?.Dispose();
             base.Dispose();
         }
     }

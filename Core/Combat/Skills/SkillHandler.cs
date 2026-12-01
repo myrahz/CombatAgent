@@ -45,14 +45,20 @@ namespace CombatAgent.Core.Combat.Skills
         // Returns false and leaves the existing table untouched when the bar cannot be read
         // (loading screen, UI not yet populated) so that one bad frame never wipes the
         // saved skill settings.
-        public bool Initialize()
+        // logReason: when set, a "refreshed" or "refresh FAILED" line is always written, even if
+        // nothing changed. Leave null for the high-frequency panel polling (it would spam).
+        public bool Initialize(string logReason = null)
         {
             try
             {
                 var skillBar = _gameController?.IngameState?.IngameUi?.SkillBar;
                 var shortcutSettings = _gameController?.IngameState?.ShortcutSettings;
                 if (skillBar?.Skills == null || shortcutSettings == null)
+                {
+                    if (logReason != null)
+                        DebugWindow.LogMsg($"[SkillHandler] skill refresh FAILED ({logReason}): skill bar not readable, kept {_skills.Count} existing skills");
                     return false;
+                }
 
                 var existingSkills = new Dictionary<string, ActiveSkill>();
                 foreach (var skill in CombatAgent.Instance.Settings.Combat.Skills.Content)
@@ -120,7 +126,11 @@ namespace CombatAgent.Core.Combat.Skills
                 // Zero skills means the bar was not ready, not that the bar is empty.
                 // Keep what we already have rather than clearing the user's saved config.
                 if (resolved.Count == 0)
+                {
+                    if (logReason != null)
+                        DebugWindow.LogMsg($"[SkillHandler] skill refresh FAILED ({logReason}): no skills resolved, kept {_skills.Count} existing skills");
                     return false;
+                }
 
                 _skills.Clear();
                 foreach (var kvp in resolved)
@@ -128,6 +138,8 @@ namespace CombatAgent.Core.Combat.Skills
 
                 SyncSettingsList(resolved);
                 LogSlotMap(slotMap);
+                if (logReason != null)
+                    DebugWindow.LogMsg($"[SkillHandler] skills refreshed ({logReason}): {resolved.Count} skills: {string.Join(", ", resolved.Keys)}");
                 return true;
             }
             catch (Exception ex)

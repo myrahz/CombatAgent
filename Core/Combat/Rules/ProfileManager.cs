@@ -20,6 +20,9 @@ namespace CombatAgent.Core.Combat.Rules
         private static readonly List<string> AppliesToValues =
             new() { "All", "Normal", "Elite" };
 
+        private static readonly List<string> ShapeValues =
+            new() { "None", "Line", "Cone", "CircleSelf", "CircleTarget", "CircleAhead" };
+
         public ProfileManager(string profilesDir)
         {
             _profilesDir = profilesDir;
@@ -77,6 +80,14 @@ namespace CombatAgent.Core.Combat.Rules
                         TargetWeightBonus = new RangeNode<float>(rDto.TargetWeightBonus, 0f, 50f),
                         AimLerp           = new RangeNode<float>(rDto.AimLerp, 0f, 1f),
                         AimPullback       = new RangeNode<float>(rDto.AimPullback, 0f, 500f),
+                        Shape             = new ListNode { Values = new List<string>(ShapeValues), Value = rDto.Shape ?? "None" },
+                        Length            = new RangeNode<float>(rDto.Length, 0f, 200f),
+                        Width             = new RangeNode<float>(rDto.Width, 0f, 100f),
+                        Angle             = new RangeNode<float>(rDto.Angle, 0f, 360f),
+                        Radius            = new RangeNode<float>(rDto.Radius, 0f, 200f),
+                        AimObjectPath     = new TextNode(rDto.AimObjectPath ?? ""),
+                        MinHits           = new RangeNode<int>(rDto.MinHits, 0, 50),
+                        EliteWeight       = new RangeNode<float>(rDto.EliteWeight, 1f, 20f),
                     });
                 }
 
@@ -125,11 +136,31 @@ namespace CombatAgent.Core.Combat.Rules
                         TargetWeightBonus = r.TargetWeightBonus.Value,
                         AimLerp           = r.AimLerp.Value,
                         AimPullback       = r.AimPullback.Value,
+                        Shape             = r.Shape.Value,
+                        Length            = r.Length.Value,
+                        Width             = r.Width.Value,
+                        Angle             = r.Angle.Value,
+                        Radius            = r.Radius.Value,
+                        AimObjectPath     = r.AimObjectPath.Value,
+                        MinHits           = r.MinHits.Value,
+                        EliteWeight       = r.EliteWeight.Value,
                     }).ToList(),
                 }).ToList(),
             };
 
             return JsonConvert.SerializeObject(dto, JsonSettings);
+        }
+
+        // Raw text of the profile file, or null if it cannot be read. Lets callers tell whether the
+        // file was changed on disk since they loaded or last wrote it.
+        public string ReadRaw(string name)
+        {
+            try
+            {
+                var path = ProfilePath(name);
+                return File.Exists(path) ? File.ReadAllText(path) : null;
+            }
+            catch { return null; }
         }
 
         private string ProfilePath(string name) =>
@@ -166,6 +197,16 @@ namespace CombatAgent.Core.Combat.Rules
             // fields existed keep their original behaviour.
             public float  AimLerp           { get; set; } = 1f;
             public float  AimPullback       { get; set; }
+
+            // Skill footprint. Shape "None" keeps profiles written before these fields existed unchanged.
+            public string Shape             { get; set; } = "None";
+            public float  Length            { get; set; } = 40f;
+            public float  Width             { get; set; } = 10f;
+            public float  Angle             { get; set; } = 90f;
+            public float  Radius            { get; set; } = 20f;
+            public string AimObjectPath     { get; set; } = "";
+            public int    MinHits           { get; set; }
+            public float  EliteWeight       { get; set; } = 3f;
         }
     }
 }

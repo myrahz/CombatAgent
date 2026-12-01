@@ -1,0 +1,28 @@
+{
+  "Name": "Default",
+  "RuleGroups": [
+    {
+      "Name": "Example",
+      "Enabled": false,
+      "LocationFilter": null,
+      "Rules": [
+        {
+          "Priority": 100,
+          "SkillName": "YourSkillName",
+          "Condition": "PowerCharges >= 3",
+          "TargetMode": 0,
+          "AppliesTo": 0,
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 0,
+          "SkillName": "FallbackSkill",
+          "Condition": "Always",
+          "TargetMode": 0,
+          "AppliesTo": 0,
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    }
+  ]
+}

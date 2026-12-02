@@ -116,6 +116,15 @@ namespace CombatAgent.Routines.Generic
         // so channeling skills are never interrupted by the tick cycle.
         private string _heldSkill;
 
+        // Channel animations that keep running for a moment after their key is released. Oil Barrage
+        // is "ElectricSpit": the pulse in progress still fires, and it fires at wherever the cursor is
+        // by then. Moving the cursor to the next skill's target straight away sent that last pulse to
+        // a different zone, so after releasing such a channel the routine does nothing until the
+        // animation is over (or WIND_DOWN_MAX_MS passes).
+        private static readonly string[] ChannelActions = { "ElectricSpit" };
+        private const long WIND_DOWN_MAX_MS = 2000;
+        private long _windDownUntilMs;
+
         // Sticky target: hold the last valid entity for up to TARGET_GRACE_MS so that
         // brief entity-state flickers (IsAlive/IsTargetable between attacks) don't drop
         // combat and trigger EndCombat() between consecutive casts.
@@ -299,6 +308,14 @@ namespace CombatAgent.Routines.Generic
             if (_activeCastSkill != null && !IsFreeToCast())
                 return;
 
+            // A released channel is still finishing its last pulse: leave the cursor where it is.
+            if (_windDownUntilMs != 0)
+            {
+                if (Environment.TickCount64 < _windDownUntilMs && PlayerChannelAction() != null)
+                    return;
+                _windDownUntilMs = 0;
+            }
+
             var customModes = CombatAgent.Instance?.Settings?.Rules?.CustomTargetModes?.Content;
             _ruleEvaluator.HeldSkill = _heldSkill;
             _ruleEvaluator.HeldSkillActive = _heldSkill != null && IsPlayerUsingAbility();
@@ -326,8 +343,15 @@ namespace CombatAgent.Routines.Generic
             // Keeping the same key held across ticks lets channeling skills run uninterrupted.
             if (nextSkill != _heldSkill)
             {
+                bool wasChannelling = _heldSkill != null && PlayerChannelAction() != null;
                 SkillHandler.ReleaseAllSkills();
                 _heldSkill = null;
+                if (wasChannelling)
+                {
+                    _windDownUntilMs = Environment.TickCount64 + WIND_DOWN_MAX_MS;
+                    recorder?.Event("channel_wind_down", new { releasedFor = nextSkill });
+                    return;
+                }
             }
 
             if (result == null)
@@ -604,6 +628,23 @@ namespace CombatAgent.Routines.Generic
         // True while the player is mid-ability. Failing closed (false) on any read problem
         // is deliberate: it degrades the whole machine to a flat ANIMATION_START_WAIT_MS
         // pause between casts rather than holding the rotation on a flag it cannot read.
+        // The ChannelActions entry the player is currently performing, or null.
+        private string PlayerChannelAction()
+        {
+            try
+            {
+                var player = GameController?.Player;
+                if (player == null || !player.TryGetComponent<Actor>(out var actor)) return null;
+                if (!actor.Action.HasFlag(ActionFlags.UsingAbility)) return null;
+                var type = actor.CurrentAction?.ActionType.ToString();
+                if (type == null) return null;
+                foreach (var name in ChannelActions)
+                    if (type.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) return name;
+            }
+            catch { }
+            return null;
+        }
+
         private bool IsPlayerUsingAbility()
         {
             try

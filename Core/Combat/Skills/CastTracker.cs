@@ -137,6 +137,20 @@ namespace CombatAgent.Core.Combat.Skills
             return n;
         }
 
+        // How many times skillName was cast (at a target) since the most recent cast of any of
+        // the `since` skills. Counts within the placement history (last 2 minutes).
+        // Shield Wall: walls placed since the last warcry broke them.
+        public int CastsSince(string skillName, IEnumerable<string> since)
+        {
+            if (!_placements.TryGetValue(skillName, out var list) || list.Count == 0) return 0;
+            long from = long.MinValue;
+            foreach (var s in since)
+                if (_globalTimes.TryGetValue(s, out var t) && t > from) from = t;
+            int n = 0;
+            for (int i = list.Count - 1; i >= 0 && list[i].time > from; i--) n++;
+            return n;
+        }
+
         // Remove entries for entities no longer alive (called once per tick).
         public void Cleanup(IEnumerable<Entity> aliveEntities)
         {

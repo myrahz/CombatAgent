@@ -106,6 +106,8 @@ namespace CombatAgent.Routines.Generic
         // Active rules for the current tick, built once in GetTarget() and reused by
         // ExecuteCombatTick(). Sorted by descending priority at build time.
         private readonly List<SkillRule> _activeRules = new();
+        // The Can Interrupt subset of _activeRules, same order. Evaluated while a cast is running.
+        private readonly List<SkillRule> _interruptRules = new();
 
         // Reused across candidates during the targeting weight pass so the bonus lambda
         // does not allocate a RuleState per entity per tick.
@@ -124,6 +126,128 @@ namespace CombatAgent.Routines.Generic
         private static readonly string[] ChannelActions = { "ElectricSpit" };
         private const long WIND_DOWN_MAX_MS = 2000;
         private long _windDownUntilMs;
+
+        // After a ReleaseAtAnimationStage release, the strike is still playing out. The routine
+        // waits for the animation to end (or this long) before pressing anything else.
+        private const long RELEASE_FOLLOW_THROUGH_MAX_MS = 1000;
+        private long _releaseWaitUntilMs;
+
+        // True while a ReleaseAtAnimationStage skill is charging toward its release stage.
+        private bool _heldCharging;
+
+        // Priority of the rule that pressed the skill now casting or held. An interrupt must
+        // come from a strictly higher-priority rule.
+        private int _pressPriority = int.MinValue;
+        private SkillRule _pressRule;
+
+        // While a timing-window skill charges, the rule loop is skipped, so the cursor would stay
+        // where it was at the press and the strike would land where the monster used to be.
+        // Follow the locked aim (or the current target if that one is gone) every tick instead.
+        private void KeepCursorOnHeldAim()
+        {
+            try
+            {
+                var aim = _lockAim != null && IsAimUsable(_lockAim) ? _lockAim : _combatContext?.LogicalTarget;
+                if (aim == null) return;
+                var screen = GameController.IngameState.Camera.WorldToScreen(aim.Pos);
+                if (screen == Vector2.Zero) return;
+                ExileCore2.Input.SetCursorPos(_pressRule != null ? ApplyAimOffset(screen, _pressRule) : screen);
+            }
+            catch { }
+        }
+
+        // Releases the held key when the held skill's rule has ReleaseAtAnimationStage set and the
+        // player's animation stage has reached it. Returns true when it released.
+        private bool TryReleaseAtAnimationStage(global::CombatAgent.Features.Recording.CombatRecorder recorder)
+        {
+            _heldCharging = false;
+            if (_heldSkill == null || _activeRules == null) return false;
+            int releaseStage = 0;
+            foreach (var r in _activeRules)
+            {
+                if (!r.Enabled.Value || r.ReleaseAtAnimationStage.Value <= 0) continue;
+                if (r.GetSkillNames().Contains(_heldSkill)) { releaseStage = r.ReleaseAtAnimationStage.Value; break; }
+            }
+            if (releaseStage <= 0) return false;
+
+            int stage = PlayerAnimationStage();
+            if (recorder?.Active == true && stage != _lastLoggedAnimStage)
+            {
+                _lastLoggedAnimStage = stage;
+                recorder.Event("anim_stage", new { skill = _heldSkill, stage, releaseStage, detail = AnimationDebug() });
+            }
+            // The stage can still be high from the previous attack: only release once the
+            // actor's current action really is the held skill ("PerfectStrike 38272").
+            bool ownAction = CurrentActionIs(_heldSkill);
+            if (stage < releaseStage)
+            {
+                // Charging toward the window: nothing but a higher-priority Can Interrupt rule
+                // may cut it (see castBusy in ExecuteCombatTick).
+                _heldCharging = ownAction;
+                return false;
+            }
+            if (!ownAction) return false;
+            _lastLoggedAnimStage = -1;
+
+            SkillHandler.ReleaseAllSkills();
+            recorder?.Event("release_at_stage", new { skill = _heldSkill, stage, releaseStage });
+            _heldSkill = null;
+            _activeCastSkill = null;
+            _animationStarted = false;
+            _releaseWaitUntilMs = Environment.TickCount64 + RELEASE_FOLLOW_THROUGH_MAX_MS;
+            return true;
+        }
+
+        // The player's AnimationController.CurrentAnimationStage, read the same way ReAgent's
+        // State.AnimationStage is (no UsingAbility gate). 0 when unreadable.
+        private int _lastLoggedAnimStage = -1;
+        private int PlayerAnimationStage()
+        {
+            try
+            {
+                var player = GameController?.Player;
+                if (player == null || !player.TryGetComponent<Actor>(out var actor)) return 0;
+                return actor.AnimationController?.CurrentAnimationStage ?? 0;
+            }
+            catch { return 0; }
+        }
+
+        // True when the actor is mid-ability and its action type names this skill. The action
+        // type drops the "Player" suffix (PerfectStrikePlayer -> "PerfectStrike 38272").
+        private bool CurrentActionIs(string skillName)
+        {
+            try
+            {
+                var player = GameController?.Player;
+                if (player == null || !player.TryGetComponent<Actor>(out var actor)) return false;
+                if (!actor.Action.HasFlag(ActionFlags.UsingAbility)) return false;
+                var type = actor.CurrentAction?.ActionType.ToString();
+                if (string.IsNullOrEmpty(type)) return false;
+                var bare = skillName.EndsWith("Player", StringComparison.Ordinal) ? skillName[..^6] : skillName;
+                return type.IndexOf(bare, StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+            catch { return false; }
+        }
+
+        // Recorder-only snapshot of the animation state, to see what a timing-window skill does.
+        private object AnimationDebug()
+        {
+            try
+            {
+                var player = GameController?.Player;
+                if (player == null || !player.TryGetComponent<Actor>(out var actor)) return null;
+                var ac = actor.AnimationController;
+                return new
+                {
+                    action = actor.Action.ToString(),
+                    actionType = actor.CurrentAction?.ActionType.ToString(),
+                    progress = ac == null ? -1f : MathF.Round(ac.AnimationProgress, 3),
+                    raw = ac == null ? -1f : MathF.Round(ac.RawAnimationProgress, 3),
+                    maxRaw = ac == null ? -1f : MathF.Round(ac.MaxRawAnimationProgress, 3),
+                };
+            }
+            catch { return null; }
+        }
 
         // Sticky target: hold the last valid entity for up to TARGET_GRACE_MS so that
         // brief entity-state flickers (IsAlive/IsTargetable between attacks) don't drop
@@ -302,10 +426,29 @@ namespace CombatAgent.Routines.Generic
                 return;
             }
 
+            // Timing-window hold skills (Perfect Strike): release the key the moment the animation
+            // reaches the rule's ReleaseAtAnimationStage. Checked before the cast gate below, which
+            // would otherwise sit on the held key for up to CAST_ANIMATION_MAX_MS.
+            if (TryReleaseAtAnimationStage(recorder))
+                return;
+            if (_releaseWaitUntilMs != 0)
+            {
+                // Let the released strike finish instead of cutting it with the next press.
+                if (Environment.TickCount64 < _releaseWaitUntilMs && IsPlayerUsingAbility())
+                    return;
+                _releaseWaitUntilMs = 0;
+            }
+
             // A cast is only allowed to hold the rotation up while it is genuinely still
             // going. Once it is done - or once it turns out the press never took - control
             // falls straight through to the rules below.
-            if (_activeCastSkill != null && !IsFreeToCast())
+            // While busy, only Can Interrupt rules are looked at (Boneshatter on a primed monster
+            // should not wait for the current attack to finish).
+            // A timing-window skill that is still charging counts as busy too, so a
+            // higher-priority ordinary rule (e.g. a totem) does not cut the charge short.
+            bool castBusy = (_activeCastSkill != null && !IsFreeToCast()) || _heldCharging;
+            if (_heldCharging) KeepCursorOnHeldAim();
+            if (castBusy && _interruptRules.Count == 0)
                 return;
 
             // A released channel is still finishing its last pulse: leave the cursor where it is.
@@ -320,9 +463,24 @@ namespace CombatAgent.Routines.Generic
             _ruleEvaluator.HeldSkill = _heldSkill;
             _ruleEvaluator.HeldSkillActive = _heldSkill != null && IsPlayerUsingAbility();
             _ruleEvaluator.Trace = recorder?.Active == true ? new List<string>() : null;
-            var result = _ruleEvaluator.Evaluate(_combatContext, _activeRules, SkillHandler.GetAllSkills(), customModes);
+            var result = _ruleEvaluator.Evaluate(_combatContext, castBusy ? _interruptRules : _activeRules,
+                SkillHandler.GetAllSkills(), customModes);
             var trace = _ruleEvaluator.Trace;
             _ruleEvaluator.Trace = null;
+
+            if (castBusy)
+            {
+                // Nothing to interrupt with, the interrupter is the skill already running, or it
+                // ranks below the rule that pressed that skill (Boneshatter must not cut the
+                // Infernal Cry that is meant to come before it).
+                var busySkill = _activeCastSkill ?? _heldSkill;
+                if (result == null || result.Value.skillName == busySkill
+                    || result.Value.rule.Priority.Value <= _pressPriority)
+                    return;
+                recorder?.Event("interrupt", new { interrupted = busySkill, by = result.Value.skillName,
+                    byPriority = result.Value.rule.Priority.Value, interruptedPriority = _pressPriority });
+                _heldCharging = false;
+            }
 
             var nextSkill = result?.skillName;
 
@@ -417,6 +575,8 @@ namespace CombatAgent.Routines.Generic
             }
             _heldSkill = skillName;
             _activeCastSkill = skillName;
+            _pressPriority = result.Value.rule.Priority.Value;
+            _pressRule = result.Value.rule;
             _animationStarted = false;
             _pressTimestamp = Environment.TickCount64;
         }
@@ -780,6 +940,10 @@ namespace CombatAgent.Routines.Generic
             }
 
             _activeRules.Sort((a, b) => b.Priority.Value.CompareTo(a.Priority.Value));
+
+            _interruptRules.Clear();
+            foreach (var rule in _activeRules)
+                if (rule.CanInterrupt.Value) _interruptRules.Add(rule);
         }
 
         private void HandleRender(RenderEvent evt)
@@ -800,6 +964,7 @@ namespace CombatAgent.Routines.Generic
             _activeCastSkill = null;
             _animationStarted = false;
             _activeRules.Clear();
+            _interruptRules.Clear();
             StateCoordinator.Reset();
             _combatContext = null;
             base.HandleAreaChange(evt);

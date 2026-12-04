@@ -44,7 +44,6 @@ namespace CombatAgent.Core.Combat.Context
         // Path of each entity in NearbyObjects, same index. Cached by the builder because
         // Entity.Path never changes and a substring scan per entity per tick is not free.
         public IReadOnlyList<string> NearbyObjectPaths { get; init; }
-
         // Per-target cast history — shared across ticks via CombatContextBuilder
         public CastTracker CastTracker { get; init; }
 

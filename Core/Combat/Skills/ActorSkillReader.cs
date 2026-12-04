@@ -32,6 +32,22 @@ namespace CombatAgent.Core.Combat.Skills
             return best;
         }
 
+        // True if any actor entry with this name is on cooldown. The skill bar can be bound to a
+        // copy that never updates (Infernal Cry reported CanBeUsed and 1 use while the live
+        // entries were on cooldown), so the cooldown is read from every entry.
+        public static bool AnyOnCooldown(Entity player, string name)
+        {
+            try
+            {
+                if (player == null || string.IsNullOrEmpty(name)) return false;
+                if (!player.TryGetComponent<Actor>(out var actor) || actor.ActorSkills == null) return false;
+                foreach (var a in actor.ActorSkills)
+                    if (a != null && a.Name == name && a.IsOnCooldown) return true;
+            }
+            catch { }
+            return false;
+        }
+
         // Skill stats (BaseLimit, SkillEffectDuration, ...) as the game computes them for the
         // socketed gem and supports. Duplicate actor entries exist, so the entry with the most
         // stats is used. Cached ~500 ms per skill because rules are evaluated every tick.

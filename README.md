@@ -101,7 +101,9 @@ A rule is one JSON object, or one entry under Rules > Rule Groups in the HUD.
    densest pack. "Strict" modes pick a monster first and evaluate the condition against it, and the rule is
    skipped if none matches.
 6. **AppliesTo.** `All`, `Normal` (white and magic) or `Elite` (rare and unique), judged by the target's
-   rarity. A unique standing in a pack still counts as Elite.
+   rarity. An elite with at least **Elite In Pack: Monsters** other monsters within **Elite In Pack: Radius**
+   (Combat settings, default 3 within 30, 0 = off) counts as Normal, so the pack rules run. `TargetIsElite`
+   stays rarity-only; `TargetInPack` tells the two apart.
 7. **Optional.** `Shape` with `Length`, `Width`, `Angle`, `Radius` and `MinHits`; `AimLerp` and
    `AimPullback`; `AimObjectPath`; `TargetWeightBonus` to pull the selector toward monsters where the
    condition is true.
@@ -120,8 +122,10 @@ A rule is one JSON object, or one entry under Rules > Rule Groups in the HUD.
 | `Shape` | `None`, `Line`, `Cone`, `CircleSelf`, `CircleTarget`, `CircleAhead` |
 | `Length`, `Width`, `Angle`, `Radius` | Shape size in grid units |
 | `AimObjectPath` | Path fragment of a non-monster entity to aim at |
-| `MinHits` | Skip the rule unless the best aim hits at least this many monsters (0 = off) |
+| `MinHits` | Skip the rule unless the best aim hits at least this many monsters, and, when the Target Mode aims elsewhere, unless the real aim does too (0 = off). Needs a Shape: ignored on Shape `None` |
 | `EliteWeight` | Score a rare or unique counts for when choosing a `BestHits` aim |
+| `CanInterrupt` | Evaluated even while another cast is running and fires at once when it matches (Boneshatter on a primed monster) |
+| `ReleaseAtAnimationStage` | Hold skills with a timing window: the key is released when the player's animation stage reaches this value (Perfect Strike = 20). 0 = off |
 
 ### Shapes
 
@@ -137,11 +141,12 @@ A rule is one JSON object, or one entry under Rules > Rule Groups in the HUD.
 
 | Group | Members |
 |---|---|
-| Player | `HasBuff(n)`, `BuffCharges(n)`, `BuffTimeLeft(n)`, `HPPercent`, `ESPercent`, `PowerCharges` |
-| Target | `TargetIsElite`, `TargetIsRare`, `TargetIsUnique`, `TargetIsNormal`, `TargetDistance`, `TargetHPPercent` (0 to 1), `TargetShockPct`, `TargetHasBuff(n)`, `TargetIsCullable`, `TargetIsPrimedForStun`, `TargetMarkedForCull` |
+| Player | `HasBuff(n)`, `BuffCharges(n)`, `BuffTimeLeft(n)`, `HPPercent`, `ESPercent`, `PowerCharges`, `PlayerStat(name)` (GameStat name), `Rage`, `MaxRage`, `RageIsMaxed`, `AnimationStage` |
+| Target | `TargetIsElite`, `TargetIsRare`, `TargetIsUnique`, `TargetIsNormal`, `TargetDistance`, `TargetHPPercent` (0 to 1), `TargetShockPct`, `TargetHasBuff(n)`, `TargetInPack`, `TargetIsCullable`, `TargetIsPrimedForStun`, `TargetMarkedForCull` |
 | Around you | `NearbyMonsters(r)` (includes the target), `ConeMonsters(angle, r)`, `NearbyCorpse(r)`, `AnyNearbyShocked(r)`, `AnyNearbyHasBuff(b, r)` |
 | Around the target | `MonstersNearTarget(r)` (does not count the target), `AnyNearTargetHasBuff(b, r)` |
-| Cast history | `RecentlyCast(skill, ms)`, `RecentlyCastOn(skill, ms)` (same target only), `LastCast(skill)` |
+| Cast history | `RecentlyCast(skill, ms)`, `RecentlyCastOn(skill, ms)` (same target only), `LastCast(skill)`, `CastsSince(skill, "A,B")` (casts of skill since the latest A or B) |
+| Objects | `NearbyObjectCount(path, r)`, `ObjectCountNearTarget(path, r)`, `ObjectNearObject(pathA, pathB, r)` (non-monster entities and friendly totems, matched by path fragment) |
 | Skill state | `SkillEquipped(n)`, `SkillCanUse(n)`, `SkillStage(n)`, `SkillUses(n)`, `SkillReleasing(n, stage)`, `IsChannelling(action)`, `GroundSlotsFree(n)`, `SkillStat(n, stat)` |
 | Settings | `ComboRange` |
 

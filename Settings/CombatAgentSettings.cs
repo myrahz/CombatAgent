@@ -186,6 +186,12 @@ public class CombatSettings
 
     [Menu("Combo Range", "Max distance (grid units) from the player for Contagion / Essence Drain combo targets and the ComboRange rule value. Shared by every profile.")]
     public RangeNode<float> ComboRange { get; set; } = new(80f, 20f, 200f);
+
+    [Menu("Elite In Pack: Monsters", "A Rare/Unique target with at least this many other monsters within Elite In Pack Radius counts as Normal for AppliesTo, so the pack (AoE) rules run instead of the single-target ones. 0 = off (rarity alone decides)")]
+    public RangeNode<int> ElitePackMonsters { get; set; } = new(3, 0, 20);
+
+    [Menu("Elite In Pack: Radius", "Grid radius around the elite target counted for Elite In Pack: Monsters")]
+    public RangeNode<float> ElitePackRadius { get; set; } = new(30f, 5f, 100f);
     public ListNode AvailableStrategies { get; set; } = new ListNode { Value = "RuleBased" };
     public ContentNode<ActiveSkill> Skills { get; set; } = new ContentNode<ActiveSkill>()
     {

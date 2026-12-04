@@ -38,6 +38,14 @@ namespace CombatAgent.Core.Combat.Rules
             bool targetIsElite = targetRarity == MonsterRarity.Rare || targetRarity == MonsterRarity.Unique;
 
             var ruleState = new RuleState(context);
+            _player = context.Player;
+
+            // An elite surrounded by a pack is handled by the pack (Normal) rules.
+            if (targetIsElite && ruleState.TargetInPack)
+            {
+                targetIsElite = false;
+                if (Trace != null) Trace.Add("elite target in pack: AppliesTo judged Normal");
+            }
 
             // `rules` is expected pre-sorted by descending priority - see
             // RuleBasedRoutine.RebuildActiveRules(). Sorting here allocated an ordered
@@ -126,6 +134,23 @@ namespace CombatAgent.Core.Combat.Rules
                     : ResolveAimTarget(context, rule.TargetMode.Value, customModes);
                 if (aimTarget == null) continue;
 
+                // MinHits above was judged at the best aim point. When the rule fires somewhere
+                // else (its Target Mode picked another monster), count again at the real aim so
+                // a swing at a monster out of the shape's reach is not pressed.
+                if (shape != SkillShape.None && rule.MinHits.Value > 0 && !objectMode
+                    && shape != SkillShape.CircleSelf && !ReferenceEquals(aimTarget, shapedAim))
+                {
+                    var spec = rule.GetShapeSpec();
+                    var origin = context.Player?.GridPos ?? System.Numerics.Vector2.Zero;
+                    var aimPos = aimTarget.GridPos;
+                    int realHits = 0;
+                    bool reachable = !(shape == SkillShape.CircleTarget && spec.Length > 0f
+                                       && System.Numerics.Vector2.Distance(origin, aimPos) > spec.Length);
+                    if (reachable)
+                        (realHits, _) = ShapeGeometry.Count(spec, origin, aimPos, context.NearbyAlive);
+                    if (realHits < rule.MinHits.Value) { Note(rule, $"hits at aim {realHits} < {rule.MinHits.Value}"); continue; }
+                }
+
                 return (rule, aimTarget, chosenSkill);
             }
 
@@ -136,11 +161,15 @@ namespace CombatAgent.Core.Combat.Rules
             m == TargetMode.ContagionNeedsDrain || m == TargetMode.DrainNeedsContagion || m == TargetMode.FreshClearShot ||
             m == TargetMode.NearestPrimed || m == TargetMode.NearestCullMarked || m == TargetMode.NearestMarkDebuff;
 
+        private Entity _player;
+
         private bool IsUsable(IReadOnlyCollection<ActiveSkill> skills, string name)
         {
             var skill = skills.FirstOrDefault(s => s.Name == name);
             if (skill == null) return false;
-            return skill.CanUse || (HeldSkillActive && name == HeldSkill);
+            if (HeldSkillActive && name == HeldSkill) return true;
+            // The bar's copy can claim usable while the live actor entries are on cooldown.
+            return skill.CanUse && !ActorSkillReader.AnyOnCooldown(_player, name);
         }
 
         // Skill for an Aim Object Path rule. A listed name wins in list order. A blank name means

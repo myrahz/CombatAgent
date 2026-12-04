@@ -88,6 +88,8 @@ namespace CombatAgent.Core.Combat.Rules
                         AimObjectPath     = new TextNode(rDto.AimObjectPath ?? ""),
                         MinHits           = new RangeNode<int>(rDto.MinHits, 0, 50),
                         EliteWeight       = new RangeNode<float>(rDto.EliteWeight, 1f, 20f),
+                        ReleaseAtAnimationStage = new RangeNode<int>(rDto.ReleaseAtAnimationStage, 0, 100),
+                        CanInterrupt      = new ToggleNode(rDto.CanInterrupt),
                     });
                 }
 
@@ -144,6 +146,8 @@ namespace CombatAgent.Core.Combat.Rules
                         AimObjectPath     = r.AimObjectPath.Value,
                         MinHits           = r.MinHits.Value,
                         EliteWeight       = r.EliteWeight.Value,
+                        ReleaseAtAnimationStage = r.ReleaseAtAnimationStage.Value,
+                        CanInterrupt      = r.CanInterrupt.Value,
                     }).ToList(),
                 }).ToList(),
             };
@@ -207,6 +211,12 @@ namespace CombatAgent.Core.Combat.Rules
             public string AimObjectPath     { get; set; } = "";
             public int    MinHits           { get; set; }
             public float  EliteWeight       { get; set; } = 3f;
+
+            // 0 = off, so profiles written before this field existed are unchanged.
+            public int    ReleaseAtAnimationStage { get; set; }
+
+            // false = waits for the current cast like every other rule.
+            public bool   CanInterrupt      { get; set; }
         }
     }
 }

@@ -50,6 +50,51 @@ namespace CombatAgent.Core.Combat.Rules
 
         public bool HasBuff(string name) => _ctx.PlayerBuffs != null && _ctx.PlayerBuffs.Contains(name);
 
+        // Reads a player GameStat by enum name (names as ExileApi's player stats list them).
+        // Returns 0 when the name is unknown or the stat is absent (the game omits zero stats).
+        public double PlayerStat(string stat)
+        {
+            try
+            {
+                if (!Enum.TryParse<GameStat>(stat, out var gs)) return 0;
+                var player = _ctx.Player;
+                if (player == null) return 0;
+                return player.Stats != null && player.Stats.TryGetValue(gs, out var v) ? v : 0;
+            }
+            catch { return 0; }
+        }
+
+        // Rage. Current rage comes from the CurrentRage stat, falling back to the "rage" buff's
+        // charges. MaxRage is VirtualMaximumRage. RageIsMaxed uses IsAtMaximumRage, or the two
+        // values when that stat is missing.
+        public int Rage
+        {
+            get
+            {
+                int stat = (int)PlayerStat("CurrentRage");
+                return stat > 0 ? stat : BuffCharges("rage");
+            }
+        }
+        public int MaxRage => (int)PlayerStat("VirtualMaximumRage");
+        public bool RageIsMaxed => PlayerStat("IsAtMaximumRage") > 0 || (MaxRage > 0 && Rage >= MaxRage);
+
+        // The player's current animation stage (AnimationController.CurrentAnimationStage), the
+        // same value ReAgent exposes as State.AnimationStage. 0 when not using an ability or
+        // unreadable. Perfect Strike's perfect-timing window opens at stage 20.
+        public int AnimationStage
+        {
+            get
+            {
+                try
+                {
+                    var player = _ctx.Player;
+                    if (player == null || !player.TryGetComponent<Actor>(out var actor)) return 0;
+                    return actor.AnimationController?.CurrentAnimationStage ?? 0;
+                }
+                catch { return 0; }
+            }
+        }
+
         // Returns the charge count of a player buff (e.g. BuffCharges("bone_storm_projectile_count")).
         // Returns 0 if the buff is absent.
         public int BuffCharges(string buffName)
@@ -445,9 +490,10 @@ namespace CombatAgent.Core.Combat.Rules
 
         // ---- Non-monster entity queries ----
         //
-        // Counts nearby non-monster entities whose metadata path contains pathSubstring —
-        // deployed objects, spell effects, walls. Use a distinctive fragment, not the full
-        // path, e.g. NearbyObjectCount("TornadoShotTornado", 20).
+        // Counts nearby non-monster entities, plus live friendly monsters such as totems, whose
+        // metadata path contains pathSubstring: deployed objects, spell effects, walls, totems.
+        // Use a distinctive fragment, not the full path, e.g. NearbyObjectCount("TornadoShotTornado", 20)
+        // or ObjectCountNearTarget("Totems/ShockwaveTotem", 30).
 
         public int NearbyObjectCount(string pathSubstring, double range)
         {
@@ -461,6 +507,34 @@ namespace CombatAgent.Core.Combat.Rules
             var t = Target;
             if (t == null) return 0;
             return CountObjects(pathSubstring, t.GridPos, range);
+        }
+
+        // True if any object matching pathA is within range of any object matching pathB.
+        //   ObjectNearObject("Totems/ShockwaveTotem", "FrostWall/ShieldBarricade", 30)
+        public bool ObjectNearObject(string pathA, string pathB, double range)
+        {
+            var objects = _ctx.NearbyObjects;
+            var paths = _ctx.NearbyObjectPaths;
+            if (objects == null || paths == null || string.IsNullOrEmpty(pathA) || string.IsNullOrEmpty(pathB)) return false;
+            int n = Math.Min(objects.Count, paths.Count);
+            for (int i = 0; i < n; i++)
+            {
+                if (!paths[i].Contains(pathA, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    if (CountObjects(pathB, objects[i].GridPos, range) > 0) return true;
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        // Casts of skillName since the latest cast of any skill in sinceSkills (comma list).
+        //   CastsSince("ShieldWallPlayer", "InfernalCryPlayer,FerociousRoarPlayer") < 2
+        public int CastsSince(string skillName, string sinceSkills)
+        {
+            var since = (sinceSkills ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return _ctx.CastTracker?.CastsSince(skillName, since) ?? 0;
         }
 
         private int CountObjects(string pathSubstring, Vector2 origin, double range)
@@ -606,6 +680,21 @@ namespace CombatAgent.Core.Combat.Rules
         // every profile follows the one setting: TargetDistance <= ComboRange
         public double ComboRange => CombatAgent.Instance?.Settings?.Combat?.ComboRange?.Value ?? 55f;
 
+        // True when the target has at least "Elite In Pack: Monsters" other monsters within
+        // "Elite In Pack: Radius" (menu settings). False when that setting is 0. An elite target in
+        // a pack is judged Normal for AppliesTo; TargetIsElite itself stays rarity-only, so use
+        // "TargetIsElite && !TargetInPack" for a lone elite.
+        public bool TargetInPack
+        {
+            get
+            {
+                var c = CombatAgent.Instance?.Settings?.Combat;
+                int need = c?.ElitePackMonsters?.Value ?? 0;
+                if (need <= 0) return false;
+                return MonstersNearTarget(c.ElitePackRadius.Value) >= need;
+            }
+        }
+
         // True if skillName was the single most recent cast, at any target. Two rules that each
         // require the other's skill to have been the last cast alternate strictly, which is how
         // a profile expresses an A/B rotation. If one of the pair is on cooldown, give it a
@@ -623,7 +712,8 @@ namespace CombatAgent.Core.Combat.Rules
         public bool SkillCanUse(string name)
         {
             var skill = _ctx.Skills?.FirstOrDefault(s => s.Name == name);
-            return skill?.CanUse ?? false;
+            return (skill?.CanUse ?? false)
+                && !global::CombatAgent.Core.Combat.Skills.ActorSkillReader.AnyOnCooldown(_ctx.Player, name);
         }
         // True while the player is mid-ability and the current action's name contains the given text
         // (case-insensitive). Channelled skills show up under their animation action, for example

@@ -89,6 +89,14 @@ namespace CombatAgent.Core.Combat.Context
                         continue;
                     }
 
+                    // Friendly monsters (totems such as Metadata/Monsters/Totems/ShockwaveTotem) are
+                    // also listed as objects, so NearbyObjectCount / ObjectCountNearTarget see them.
+                    if (e.IsAlive && !e.IsHostile)
+                    {
+                        nearbyObjects.Add(e);
+                        nearbyObjectPaths.Add(GetPath(e));
+                    }
+
                     if (e.IsAlive) { if (MonsterFilter.IsCountable(e)) nearbyAlive.Add(e); }
                     else if (e.IsDead) nearbyDead.Add(e);
                 }
@@ -114,8 +122,7 @@ namespace CombatAgent.Core.Combat.Context
                 NearbyDead = nearbyDead,
                 GroundEffects = groundEffects,
                 NearbyObjects = nearbyObjects,
-                NearbyObjectPaths = nearbyObjectPaths,
-                CastTracker = _castTracker,
+                NearbyObjectPaths = nearbyObjectPaths,                CastTracker = _castTracker,
             };
         }
 

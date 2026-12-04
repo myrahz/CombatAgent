@@ -61,6 +61,7 @@ namespace CombatAgent.Features.Recording
                 _w = new StreamWriter(new FileStream(_file, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = false };
                 _sw.Restart();
                 _skillState.Clear();
+                _objSeen.Clear();
                 _lastAction = null; _lastIdle = null; _lastDecisionKey = null; _lines = 0; _lastBeatMs = -10_000;
                 Active = true;
 
@@ -107,6 +108,44 @@ namespace CombatAgent.Features.Recording
 
         // ---- actor stream (called every tick, whether or not the agent is active) ----
 
+        // Non-monster objects and friendly monsters (walls, totems, effects) within 80 of the
+        // player: logs "object_spawn" when one first shows up and "object_gone" when it leaves the
+        // list, so a profile can tell e.g. a standing Shield Wall from its explosion leftovers.
+        private readonly Dictionary<uint, string> _objSeen = new();
+        private const float ObjectLogRange = 80f;
+
+        private void SampleObjects(Entity player)
+        {
+            var now = new HashSet<uint>();
+            var ppos = player.GridPos;
+            foreach (var e in _gc.Entities)
+            {
+                try
+                {
+                    if (e == null || !e.IsValid) continue;
+                    bool friendlyMonster = e.Type == EntityType.Monster && !e.IsHostile;
+                    if (e.Type == EntityType.Monster && !friendlyMonster) continue;
+                    if (System.Numerics.Vector2.Distance(ppos, e.GridPos) > ObjectLogRange) continue;
+                    now.Add(e.Id);
+                    if (_objSeen.ContainsKey(e.Id)) continue;
+                    string path = e.Path ?? "";
+                    _objSeen[e.Id] = path;
+                    Write("object_spawn", new
+                    {
+                        id = e.Id, path, type = e.Type.ToString(), alive = e.IsAlive,
+                        pos = new[] { (int)e.GridPos.X, (int)e.GridPos.Y },
+                        dist = Math.Round(System.Numerics.Vector2.Distance(ppos, e.GridPos), 1),
+                    });
+                }
+                catch { }
+            }
+            foreach (var id in _objSeen.Keys.Where(k => !now.Contains(k)).ToList())
+            {
+                Write("object_gone", new { id, path = _objSeen[id] });
+                _objSeen.Remove(id);
+            }
+        }
+
         public void SampleActor(bool agentActive)
         {
             if (!Active) return;
@@ -120,6 +159,8 @@ namespace CombatAgent.Features.Recording
 
                 var player = _gc?.Player;
                 if (player == null || !player.TryGetComponent<Actor>(out var actor)) return;
+
+                SampleObjects(player);
 
                 foreach (var s in actor.ActorSkills ?? new List<ActorSkill>())
                 {

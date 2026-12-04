@@ -79,6 +79,12 @@ namespace CombatAgent.Core.Combat.Rules
         [Menu("Elite Weight", "Score a Rare/Unique counts for when choosing the aim point (White/Magic = 1)")]
         public RangeNode<float> EliteWeight { get; set; } = new(3f, 1f, 20f);
 
+        [Menu("Release At Animation Stage", "Hold skills with a timing window (Perfect Strike = 20): the key is released as soon as the player's animation stage reaches this value, checked every tick even while a cast is running. 0 = off")]
+        public RangeNode<int> ReleaseAtAnimationStage { get; set; } = new(0, 0, 100);
+
+        [Menu("Can Interrupt", "Evaluated even while another skill's cast animation is running, and fires at once when it matches (e.g. Boneshatter on a primed monster). Other rules wait for the current cast to finish")]
+        public ToggleNode CanInterrupt { get; set; } = new(false);
+
         // Draws this rule's shape in the world around the character while ticked. Not saved to
         // the profile file: it is a tuning aid, not part of the rotation.
         [Menu("Preview", "Draw this rule's shape around your character in the world")]

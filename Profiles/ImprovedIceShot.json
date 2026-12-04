@@ -1,0 +1,118 @@
+{
+  "Name": "ImprovedIceShot",
+  "RuleGroups": [
+
+    {
+      "Name": "ImprovedIceShot - Elite (Rare/Unique)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 300,
+          "SkillName": "SnipePlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20 && MonstersNearTarget(80) < 2 && TargetHasBuff(\"frozen\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 290,
+          "SkillName": "FreezingMarkPlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20 && !TargetHasBuff(\"freezing_mark\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 280,
+          "SkillName": "FrostBombPlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 270,
+          "SkillName": "TornadoShotPlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20 && (ObjectCountNearTarget(\"TornadoShotTornado\", 80) + iif(SkillStage(\"TornadoShotPlayer\") > 0, 1, 0)) < 2 && MonstersNearTarget(80) < 2",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 260,
+          "SkillName": "BarragePlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20 && !HasBuff(\"empower_barrage_visual\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 250,
+          "SkillName": "EscapeShotPlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20 && TargetDistance <= 25 && BuffCharges(\"freezing_salvo_seals\") >= 10",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 240,
+          "SkillName": "FreezingSalvoPlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20 && (RecentlyCast(\"EscapeShotPlayer\", 1000) || !SkillEquipped(\"EscapeShotPlayer\")) && BuffCharges(\"freezing_salvo_seals\") >= 10",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 230,
+          "SkillName": "SnipePlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20 && HasBuff(\"empower_barrage_visual\") && (HasBuff(\"shearing_bolts\") || !SkillCanUse(\"IceTippedArrowsPlayer\")) && MonstersNearTarget(80) < 2",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 220,
+          "SkillName": "IceShotPlayer",
+          "Condition": "SkillStage(\"SnipePlayer\") < 20",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    },
+
+    {
+      "Name": "ImprovedIceShot - Normal (White/Magic)",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Priority": 120,
+          "SkillName": "FreezingMarkPlayer",
+          "Condition": "MonstersNearTarget(80) > 2 && !HasBuff(\"freezing_mark_damage_buff\") && !TargetHasBuff(\"freezing_mark\") && !AnyNearTargetHasBuff(\"freezing_mark\", 80)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 110,
+          "SkillName": "BarragePlayer",
+          "Condition": "!HasBuff(\"empower_barrage_visual\") && MonstersNearTarget(80) > 6",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        },
+        {
+          "Priority": 100,
+          "SkillName": "IceShotPlayer",
+          "Condition": "Always",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Normal",
+          "TargetWeightBonus": 0.0
+        }
+      ]
+    }
+
+  ]
+}

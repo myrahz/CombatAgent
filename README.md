@@ -57,8 +57,9 @@ and adds a data-driven rule engine on top, so a build is a profile file you edit
 
 ## Included profiles
 
-`ShapeshiftDruid`, `ChronomancerCampaign`, `GlacialMonk`, `StormMonk` and a `Default`. Other files in
-`Profiles/` are ignored by git except these.
+Every profile in `Profiles/` is shared, for example `ShapeshiftDruid`, `SmithOfKitava`, `ChronomancerCampaign`,
+`GlacialMonk` and `StormMonk`. `Default` is a disabled example. Some profiles are older experiments and may
+need updating for the current skill names.
 
 ## Setup
 

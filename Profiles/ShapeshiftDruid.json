@@ -23,7 +23,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -42,7 +43,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -61,7 +63,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -80,7 +83,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -99,7 +103,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -118,7 +123,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -137,7 +143,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -156,7 +163,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         }
       ]
     },
@@ -182,7 +190,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -201,7 +210,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -220,7 +230,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -239,7 +250,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -258,7 +270,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 1,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -277,7 +290,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -296,7 +310,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -315,7 +330,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -334,7 +350,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -353,7 +370,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 1,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": false,
@@ -372,7 +390,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": false,
@@ -391,7 +410,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -410,7 +430,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -429,7 +450,8 @@
           "Radius": 23.0,
           "AimObjectPath": "",
           "MinHits": 1,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -448,7 +470,8 @@
           "Radius": 13.0,
           "AimObjectPath": "",
           "MinHits": 1,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         }
       ]
     },
@@ -474,7 +497,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -493,7 +517,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 1,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -512,7 +537,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": true,
@@ -531,7 +557,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         },
         {
           "Enabled": false,
@@ -550,7 +577,8 @@
           "Radius": 20.0,
           "AimObjectPath": "",
           "MinHits": 0,
-          "EliteWeight": 3.0
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0
         }
       ]
     }

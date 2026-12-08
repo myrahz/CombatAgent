@@ -82,6 +82,12 @@ namespace CombatAgent.Core.Combat.Rules
         [Menu("Release At Animation Stage", "Hold skills with a timing window (Perfect Strike = 20): the key is released as soon as the player's animation stage reaches this value, checked every tick even while a cast is running. 0 = off")]
         public RangeNode<int> ReleaseAtAnimationStage { get; set; } = new(0, 0, 100);
 
+        [Menu("Release Buff", "Player buff whose charges drive the release (channelled skills such as Volcano: volcano_stage). Used with Release At Buff Charges")]
+        public TextNode ReleaseBuff { get; set; } = new("");
+
+        [Menu("Release At Buff Charges", "Release the held key once the Release Buff reaches this many charges. 0 = off")]
+        public RangeNode<int> ReleaseAtBuffCharges { get; set; } = new(0, 0, 100);
+
         [Menu("Can Interrupt", "Evaluated even while another skill's cast animation is running, and fires at once when it matches (e.g. Boneshatter on a primed monster). Other rules wait for the current cast to finish")]
         public ToggleNode CanInterrupt { get; set; } = new(false);
 

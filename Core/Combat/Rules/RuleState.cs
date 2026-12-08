@@ -364,6 +364,17 @@ namespace CombatAgent.Core.Combat.Rules
 
         public bool AnyNearbyMarkedForCull(double range) => NearbyMarkedForCull(range) > 0;
 
+        // Rare/Unique monsters within range of the player, targeted or not.
+        public int NearbyElites(double range)
+        {
+            var player = _ctx.Player;
+            if (player == null) return 0;
+            float rangeSqf = (float)(range * range);
+            return _ctx.NearbyAlive.Count(e =>
+                (e.Rarity == MonsterRarity.Rare || e.Rarity == MonsterRarity.Unique) &&
+                Vector2.DistanceSquared(player.GridPos, e.GridPos) <= rangeSqf);
+        }
+
         public bool HasCullableElite(double range)
         {
             var player = _ctx.Player;
@@ -681,7 +692,7 @@ namespace CombatAgent.Core.Combat.Rules
         public double ComboRange => CombatAgent.Instance?.Settings?.Combat?.ComboRange?.Value ?? 55f;
 
         // True when the target has at least "Elite In Pack: Monsters" other monsters within
-        // "Elite In Pack: Radius" (menu settings). False when that setting is 0. An elite target in
+        // "Elite In Pack: Radius", or the player does (menu settings). False when that setting is 0. An elite target in
         // a pack is judged Normal for AppliesTo; TargetIsElite itself stays rarity-only, so use
         // "TargetIsElite && !TargetInPack" for a lone elite.
         public bool TargetInPack
@@ -691,7 +702,14 @@ namespace CombatAgent.Core.Combat.Rules
                 var c = CombatAgent.Instance?.Settings?.Combat;
                 int need = c?.ElitePackMonsters?.Value ?? 0;
                 if (need <= 0) return false;
-                return MonstersNearTarget(c.ElitePackRadius.Value) >= need;
+                float radius = c.ElitePackRadius.Value;
+                if (MonstersNearTarget(radius) >= need) return true;
+                // The player being surrounded counts too. The target itself is not one of them.
+                var t = Target;
+                var player = _ctx.Player;
+                int around = NearbyMonsters(radius);
+                if (t != null && player != null && Vector2.Distance(player.GridPos, t.GridPos) <= radius) around--;
+                return around >= need;
             }
         }
 

@@ -102,7 +102,7 @@ A rule is one JSON object, or one entry under Rules > Rule Groups in the HUD.
    densest pack. "Strict" modes pick a monster first and evaluate the condition against it, and the rule is
    skipped if none matches.
 6. **AppliesTo.** `All`, `Normal` (white and magic) or `Elite` (rare and unique), judged by the target's
-   rarity. An elite with at least **Elite In Pack: Monsters** other monsters within **Elite In Pack: Radius**
+   rarity. An elite with at least **Elite In Pack: Monsters** other monsters within **Elite In Pack: Radius** (of the elite, or of the player)
    (Combat settings, default 3 within 30, 0 = off) counts as Normal, so the pack rules run. `TargetIsElite`
    stays rarity-only; `TargetInPack` tells the two apart.
 7. **Optional.** `Shape` with `Length`, `Width`, `Angle`, `Radius` and `MinHits`; `AimLerp` and
@@ -127,6 +127,7 @@ A rule is one JSON object, or one entry under Rules > Rule Groups in the HUD.
 | `EliteWeight` | Score a rare or unique counts for when choosing a `BestHits` aim |
 | `CanInterrupt` | Evaluated even while another cast is running and fires at once when it matches (Boneshatter on a primed monster) |
 | `ReleaseAtAnimationStage` | Hold skills with a timing window: the key is released when the player's animation stage reaches this value (Perfect Strike = 20). 0 = off |
+| `ReleaseBuff` + `ReleaseAtBuffCharges` | Channelled skills: the key is released when the named player buff reaches this many charges (Volcano: `volcano_stage`, 3). 0 = off |
 
 ### Shapes
 
@@ -144,7 +145,7 @@ A rule is one JSON object, or one entry under Rules > Rule Groups in the HUD.
 |---|---|
 | Player | `HasBuff(n)`, `BuffCharges(n)`, `BuffTimeLeft(n)`, `HPPercent`, `ESPercent`, `PowerCharges`, `PlayerStat(name)` (GameStat name), `Rage`, `MaxRage`, `RageIsMaxed`, `AnimationStage` |
 | Target | `TargetIsElite`, `TargetIsRare`, `TargetIsUnique`, `TargetIsNormal`, `TargetDistance`, `TargetHPPercent` (0 to 1), `TargetShockPct`, `TargetHasBuff(n)`, `TargetInPack`, `TargetIsCullable`, `TargetIsPrimedForStun`, `TargetMarkedForCull` |
-| Around you | `NearbyMonsters(r)` (includes the target), `ConeMonsters(angle, r)`, `NearbyCorpse(r)`, `AnyNearbyShocked(r)`, `AnyNearbyHasBuff(b, r)` |
+| Around you | `NearbyElites(r)`, `NearbyMonsters(r)` (includes the target), `ConeMonsters(angle, r)`, `NearbyCorpse(r)`, `AnyNearbyShocked(r)`, `AnyNearbyHasBuff(b, r)` |
 | Around the target | `MonstersNearTarget(r)` (does not count the target), `AnyNearTargetHasBuff(b, r)` |
 | Cast history | `RecentlyCast(skill, ms)`, `RecentlyCastOn(skill, ms)` (same target only), `LastCast(skill)`, `CastsSince(skill, "A,B")` (casts of skill since the latest A or B) |
 | Objects | `NearbyObjectCount(path, r)`, `ObjectCountNearTarget(path, r)`, `ObjectNearObject(pathA, pathB, r)` (non-monster entities and friendly totems, matched by path fragment) |

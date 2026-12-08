@@ -89,6 +89,8 @@ namespace CombatAgent.Core.Combat.Rules
                         MinHits           = new RangeNode<int>(rDto.MinHits, 0, 50),
                         EliteWeight       = new RangeNode<float>(rDto.EliteWeight, 1f, 20f),
                         ReleaseAtAnimationStage = new RangeNode<int>(rDto.ReleaseAtAnimationStage, 0, 100),
+                        ReleaseBuff       = new TextNode(rDto.ReleaseBuff ?? ""),
+                        ReleaseAtBuffCharges = new RangeNode<int>(rDto.ReleaseAtBuffCharges, 0, 100),
                         CanInterrupt      = new ToggleNode(rDto.CanInterrupt),
                     });
                 }
@@ -147,6 +149,8 @@ namespace CombatAgent.Core.Combat.Rules
                         MinHits           = r.MinHits.Value,
                         EliteWeight       = r.EliteWeight.Value,
                         ReleaseAtAnimationStage = r.ReleaseAtAnimationStage.Value,
+                        ReleaseBuff       = r.ReleaseBuff.Value,
+                        ReleaseAtBuffCharges = r.ReleaseAtBuffCharges.Value,
                         CanInterrupt      = r.CanInterrupt.Value,
                     }).ToList(),
                 }).ToList(),
@@ -214,6 +218,10 @@ namespace CombatAgent.Core.Combat.Rules
 
             // 0 = off, so profiles written before this field existed are unchanged.
             public int    ReleaseAtAnimationStage { get; set; }
+
+            // Buff-charge release for channels (Volcano: volcano_stage, 3). 0 = off.
+            public string ReleaseBuff { get; set; } = "";
+            public int    ReleaseAtBuffCharges { get; set; }
 
             // false = waits for the current cast like every other rule.
             public bool   CanInterrupt      { get; set; }

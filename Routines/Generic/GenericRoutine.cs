@@ -163,12 +163,44 @@ namespace CombatAgent.Routines.Generic
             _heldCharging = false;
             if (_heldSkill == null || _activeRules == null) return false;
             int releaseStage = 0;
+            string releaseBuff = null;
             foreach (var r in _activeRules)
             {
-                if (!r.Enabled.Value || r.ReleaseAtAnimationStage.Value <= 0) continue;
-                if (r.GetSkillNames().Contains(_heldSkill)) { releaseStage = r.ReleaseAtAnimationStage.Value; break; }
+                if (!r.Enabled.Value) continue;
+                bool byBuff = r.ReleaseAtBuffCharges.Value > 0 && !string.IsNullOrWhiteSpace(r.ReleaseBuff.Value);
+                if (!byBuff && r.ReleaseAtAnimationStage.Value <= 0) continue;
+                if (!r.GetSkillNames().Contains(_heldSkill)) continue;
+                if (byBuff) { releaseStage = r.ReleaseAtBuffCharges.Value; releaseBuff = r.ReleaseBuff.Value.Trim(); }
+                else releaseStage = r.ReleaseAtAnimationStage.Value;
+                break;
             }
             if (releaseStage <= 0) return false;
+
+            if (releaseBuff != null)
+            {
+                // Channels (Volcano): the buff only exists while channelling, so mid-ability is
+                // enough to know it belongs to the held skill.
+                int charges = PlayerBuffCharges(releaseBuff);
+                if (recorder?.Active == true && charges != _lastLoggedAnimStage)
+                {
+                    _lastLoggedAnimStage = charges;
+                    recorder.Event("buff_charges", new { skill = _heldSkill, buff = releaseBuff, charges, releaseStage });
+                }
+                if (charges < releaseStage)
+                {
+                    _heldCharging = IsPlayerUsingAbility();
+                    return false;
+                }
+                if (!IsPlayerUsingAbility()) return false;
+                _lastLoggedAnimStage = -1;
+                SkillHandler.ReleaseAllSkills();
+                recorder?.Event("release_at_buff", new { skill = _heldSkill, buff = releaseBuff, charges, releaseStage });
+                _heldSkill = null;
+                _activeCastSkill = null;
+                _animationStarted = false;
+                _releaseWaitUntilMs = Environment.TickCount64 + RELEASE_FOLLOW_THROUGH_MAX_MS;
+                return true;
+            }
 
             int stage = PlayerAnimationStage();
             if (recorder?.Active == true && stage != _lastLoggedAnimStage)
@@ -200,6 +232,17 @@ namespace CombatAgent.Routines.Generic
 
         // The player's AnimationController.CurrentAnimationStage, read the same way ReAgent's
         // State.AnimationStage is (no UsingAbility gate). 0 when unreadable.
+        private int PlayerBuffCharges(string buffName)
+        {
+            try
+            {
+                var player = GameController?.Player;
+                if (player == null || !player.TryGetComponent<Buffs>(out var buffs) || buffs.BuffsList == null) return 0;
+                return buffs.BuffsList.FirstOrDefault(b => b?.Name == buffName)?.BuffCharges ?? 0;
+            }
+            catch { return 0; }
+        }
+
         private int _lastLoggedAnimStage = -1;
         private int PlayerAnimationStage()
         {

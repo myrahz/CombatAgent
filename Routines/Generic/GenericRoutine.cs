@@ -313,9 +313,7 @@ namespace CombatAgent.Routines.Generic
                 gameController, entityScanner, priorityCalculator, _lineOfSight);
             _targetSelector.Configure();
 
-            var profilesDir = Path.Combine(
-                Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? ".",
-                "Profiles");
+            var profilesDir = Path.Combine(CombatAgent.PluginDirectory, "Profiles");
 
             _profileManager = new ProfileManager(profilesDir);
             _contextBuilder = new CombatContextBuilder(gameController, _targetSelector);

@@ -53,7 +53,7 @@ namespace CombatAgent.Features.Recording
             if (Active) return;
             try
             {
-                var root = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? ".";
+                var root = CombatAgent.PluginDirectory;
                 var dir = Path.Combine(root, "Recordings");
                 Directory.CreateDirectory(dir);
                 var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");

@@ -15,6 +15,20 @@ namespace CombatAgent
     {
         public static CombatAgent Instance;
 
+        // The plugin's own folder. With "Avoid Locking DLL Files" the HUD loads the
+        // assembly from bytes, so Assembly.Location is empty and "." would resolve to the
+        // HUD's working directory. DirectoryFullName is set by the loader either way.
+        public static string PluginDirectory
+        {
+            get
+            {
+                var dir = Instance?.DirectoryFullName;
+                if (!string.IsNullOrEmpty(dir)) return dir;
+                var loc = typeof(CombatAgent).Assembly.Location;
+                return string.IsNullOrEmpty(loc) ? "." : (System.IO.Path.GetDirectoryName(loc) ?? ".");
+            }
+        }
+
         private IRoutine _activeRoutine;
         private Features.Rendering.ShapePreview _shapePreview;
         private bool _isToggled;

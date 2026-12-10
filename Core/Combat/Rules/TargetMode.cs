@@ -21,5 +21,9 @@
         NearestPrimed,          // Nearest monster showing the primed-for-stun icon (stays on the logical target if it is primed).
         NearestCullMarked,      // Same, for the Killing Palm cull icon. Also strict.
         NearestMarkDebuff,      // Nearest monster carrying a Voltaic/Freezing Mark debuff (stays on the logical target if it has one). Also strict.
+
+        // A frozen White/Magic monster with a Rare/Unique close to it. Both are strict.
+        FrozenNearElite,        // Aims at the frozen monster (Snap).
+        BetweenFrozenAndElite,  // Same pick, but the cursor goes halfway to the Rare/Unique (Frost Wall).
     }
 }

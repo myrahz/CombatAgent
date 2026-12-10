@@ -26,6 +26,20 @@ namespace CombatAgent.Core.Combat.Skills
         private readonly Dictionary<string, List<(Vector2 pos, long time)>> _placements = new();
         private const long PlacementHistoryMs = 120_000;
 
+        // Recorded casts that have not been seen to start yet. The age limit covers presses
+        // that are never confirmed or retracted.
+        private readonly List<CastToken> _unconfirmed = new();
+        private const long PendingMaxMs = 1500;
+
+        public void Confirm(CastToken t) => _unconfirmed.Remove(t);
+
+        public bool IsPending(string skillName)
+        {
+            long now = Environment.TickCount64;
+            _unconfirmed.RemoveAll(t => now - t.Time > PendingMaxMs);
+            return _unconfirmed.Any(t => t.Skill == skillName);
+        }
+
         // What a Record call overwrote, so the call can be undone if the cast never happened.
         public class CastToken
         {
@@ -51,6 +65,7 @@ namespace CombatAgent.Core.Combat.Skills
             };
             _globalTimes[skillName] = now;
             LastSkill = skillName;
+            _unconfirmed.Add(token);
             if (target == null) return token;
             try
             {
@@ -74,6 +89,7 @@ namespace CombatAgent.Core.Combat.Skills
         public void Retract(CastToken t)
         {
             if (t == null) return;
+            _unconfirmed.Remove(t);
             if (_globalTimes.TryGetValue(t.Skill, out var g) && g == t.Time)
             {
                 if (t.PrevGlobal.HasValue) _globalTimes[t.Skill] = t.PrevGlobal.Value;
@@ -164,6 +180,7 @@ namespace CombatAgent.Core.Combat.Skills
             _times.Clear();
             _globalTimes.Clear();
             _placements.Clear();
+            _unconfirmed.Clear();
             LastSkill = null;
         }
     }

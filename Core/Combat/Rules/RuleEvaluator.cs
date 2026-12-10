@@ -159,7 +159,8 @@ namespace CombatAgent.Core.Combat.Rules
 
         internal static bool IsStrictMode(TargetMode m) =>
             m == TargetMode.ContagionNeedsDrain || m == TargetMode.DrainNeedsContagion || m == TargetMode.FreshClearShot ||
-            m == TargetMode.NearestPrimed || m == TargetMode.NearestCullMarked || m == TargetMode.NearestMarkDebuff;
+            m == TargetMode.NearestPrimed || m == TargetMode.NearestCullMarked || m == TargetMode.NearestMarkDebuff ||
+            m == TargetMode.FrozenNearElite || m == TargetMode.BetweenFrozenAndElite;
 
         private Entity _player;
 

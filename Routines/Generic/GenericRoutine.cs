@@ -72,6 +72,9 @@ namespace CombatAgent.Routines.Generic
             public int BaseStage;
             public bool ActingAtPress;
             public CastTracker.CastToken Token;
+            // Set when another press of the same skill took the cast now running: this one
+            // can only be confirmed by a cast that begins after that one.
+            public bool AwaitingNextCast;
         }
         private readonly List<PendingCast> _pending = new();
         private const long PENDING_CONFIRM_MS = 1200;
@@ -565,6 +568,14 @@ namespace CombatAgent.Routines.Generic
             var aimScreenPos = GameController.IngameState.Camera.WorldToScreen(aim.Pos);
             if (aimScreenPos == Vector2.Zero) return;
 
+            if (result.Value.rule.TargetMode.Value == nameof(TargetMode.BetweenFrozenAndElite))
+            {
+                var elite = _combatContext.NearestElite(aim);
+                var eliteScreenPos = elite == null ? Vector2.Zero : GameController.IngameState.Camera.WorldToScreen(elite.Pos);
+                if (eliteScreenPos == Vector2.Zero) return;
+                aimScreenPos = (aimScreenPos + eliteScreenPos) / 2f;
+            }
+
             var screenPos = ApplyAimOffset(aimScreenPos, result.Value.rule);
 
             ExileCore2.Input.SetCursorPos(screenPos);
@@ -732,7 +743,9 @@ namespace CombatAgent.Routines.Generic
             var player = GameController?.Player;
             bool acting = IsPlayerUsingAbility();
 
-            for (int i = 0; i < _pending.Count; i++)
+            // Newest first: one cast confirms one press per skill. An older press of the same
+            // skill was usually lost, and counting it would report e.g. two walls for one.
+            for (int i = _pending.Count - 1; i >= 0; i--)
             {
                 var p = _pending[i];
                 long waited = now - p.PressMs;
@@ -740,7 +753,14 @@ namespace CombatAgent.Routines.Generic
                 // Stage must have risen above where it stood at the press: Orb of Storms sits above
                 // stage 2 for as long as an orb is out, so "stage >= 3" alone would always pass.
                 int stage = ActorSkillReader.MaxStage(player, p.Skill);
-                bool started = (stage >= 3 && stage > p.BaseStage) || (!p.ActingAtPress && acting);
+                if (p.AwaitingNextCast && (stage < 3 || !acting))
+                {
+                    p.AwaitingNextCast = false;
+                    p.BaseStage = stage;
+                    p.ActingAtPress = acting;
+                }
+                bool started = !p.AwaitingNextCast
+                               && ((stage >= 3 && stage > p.BaseStage) || (!p.ActingAtPress && acting));
 
                 if (started)
                 {
@@ -750,7 +770,10 @@ namespace CombatAgent.Routines.Generic
                     if (l.Count > 12) l.RemoveAt(0);
                     if (recorder?.Active == true)
                         recorder.Event("cast_start", new { skill = p.Skill, latencyMs = waited, stage, actingAtPress = p.ActingAtPress });
-                    _pending.RemoveAt(i--);
+                    _combatContext?.CastTracker?.Confirm(p.Token);
+                    for (int j = 0; j < i; j++)
+                        if (_pending[j].Skill == p.Skill) _pending[j].AwaitingNextCast = true;
+                    _pending.RemoveAt(i);
                     continue;
                 }
 
@@ -769,7 +792,7 @@ namespace CombatAgent.Routines.Generic
                             moving = IsPlayerMoving(),
                             actingAtPress = p.ActingAtPress,
                         });
-                    _pending.RemoveAt(i--);
+                    _pending.RemoveAt(i);
                 }
             }
         }

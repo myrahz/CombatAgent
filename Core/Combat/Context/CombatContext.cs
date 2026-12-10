@@ -60,8 +60,47 @@ namespace CombatAgent.Core.Combat.Context
             TargetMode.NearestPrimed       => PickMarkedTarget(StunIndicator.IsPrimed, PrimedTargetMaxRange),
             TargetMode.NearestCullMarked   => PickMarkedTarget(StunIndicator.IsMarkedForCull),
             TargetMode.NearestMarkDebuff   => PickMarkedTarget(e => EntityHasBuff(e, "freezing_mark") || EntityHasBuff(e, "voltaic_mark"), MarkDebuffMaxRange),
+            TargetMode.FrozenNearElite       => PickFrozenNearElite(),
+            TargetMode.BetweenFrozenAndElite => PickFrozenNearElite(),
             _                         => LogicalTarget,
         };
+
+        // ---- Frozen monster next to a Rare/Unique ----
+
+        // Furthest the elite may be from the frozen monster: a wall halfway between them has to
+        // stay within reach of the Snap on the frozen one.
+        private const float FrozenEliteLink = 30f;
+        // Snap's reach from the player.
+        private const float FrozenTargetMaxRange = 40f;
+
+        // The frozen White/Magic monster closest to a Rare/Unique, or null.
+        public Entity PickFrozenNearElite()
+        {
+            if (NearbyAlive == null || Player == null) return null;
+            var origin = Player.GridPos;
+            Entity best = null;
+            float bestSq = FrozenEliteLink * FrozenEliteLink;
+            foreach (var e in NearbyAlive)
+            {
+                if (e == null || !IsHostileMonster(e) || IsElite(e)) continue;
+                if (Vector2.DistanceSquared(origin, e.GridPos) > FrozenTargetMaxRange * FrozenTargetMaxRange) continue;
+                var elite = NearestElite(e);
+                if (elite == null) continue;
+                float dSq = Vector2.DistanceSquared(e.GridPos, elite.GridPos);
+                if (dSq > bestSq || !EntityHasBuff(e, "frozen")) continue;
+                best = e;
+                bestSq = dSq;
+            }
+            return best;
+        }
+
+        public Entity NearestElite(Entity from) => NearbyAlive?
+            .Where(e => e != null && e.Address != from.Address && IsHostileMonster(e) && IsElite(e))
+            .OrderBy(e => Vector2.DistanceSquared(from.GridPos, e.GridPos))
+            .FirstOrDefault();
+
+        private static bool IsElite(Entity e) =>
+            e.Rarity == MonsterRarity.Rare || e.Rarity == MonsterRarity.Unique;
 
         // ---- Primed-for-stun targeting ----
 

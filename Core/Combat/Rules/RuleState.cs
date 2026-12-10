@@ -651,6 +651,26 @@ namespace CombatAgent.Core.Combat.Rules
             return _ctx.CastTracker?.IsCoveredByPlacement(skillName, t.GridPos, range, durationMs, limit) ?? false;
         }
 
+        // A frozen White/Magic monster has a Rare/Unique next to it (see TargetMode.FrozenNearElite).
+        public bool FrozenNearElite => _ctx.PickFrozenNearElite() != null;
+
+        // Number of the player's detached actions run by skillName. Lingering effects such as
+        // Orb of Storms keep one entry per instance that is still up.
+        public int DetachedCount(string skillName)
+        {
+            try
+            {
+                if (_ctx.Player == null || !_ctx.Player.TryGetComponent<Actor>(out var actor)) return 0;
+                return actor.DetachedActions?.Count(a => a?.Skill?.Name == skillName) ?? 0;
+            }
+            catch { return 0; }
+        }
+
+        // True while a press of skillName has not been seen to start casting. A rule uses it
+        // to avoid pressing another key over a queued cast.
+        public bool CastPending(string skillName) =>
+            _ctx.CastTracker?.IsPending(skillName) ?? false;
+
         // How many placements of skillName are currently active (same limit/duration rules).
         public int ActiveGround(string skillName, double durationMs, int limit) =>
             _ctx.CastTracker?.ActivePlacements(skillName, durationMs, limit) ?? 0;

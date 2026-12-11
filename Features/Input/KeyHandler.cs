@@ -41,6 +41,12 @@ namespace CombatAgent.Features.Input
         private bool _isDisposed;
         private const int SINGLE_PRESS_DELAY = 5;
 
+        // Human-like mouse mode: a finger holds a tapped key for a varying 30-70 ms, never the same
+        // few milliseconds every time.
+        private const int HUMAN_PRESS_MIN_MS = 30;
+        private const int HUMAN_PRESS_MAX_MS = 70;
+        private readonly Dictionary<Keys, long> _releaseAfterMs = new();
+
         public void Hold(Keys key)
         {
             if (_isDisposed) return;
@@ -93,8 +99,20 @@ namespace CombatAgent.Features.Input
 
             try
             {
+                if (CombatAgent.Instance?.Settings?.Mouse?.HumanLikeMouse?.Value == true)
+                {
+                    // A key still down from the last tap is left to finish its own hold. Restarting
+                    // the hold here on every tick would keep it down for good.
+                    if (_pendingReleases.ContainsKey(key)) return;
+                    Hold(key);
+                    _pendingReleases[key] = Environment.TickCount64;
+                    _releaseAfterMs[key] = Random.Shared.Next(HUMAN_PRESS_MIN_MS, HUMAN_PRESS_MAX_MS + 1);
+                    return;
+                }
+
                 Hold(key);
                 _pendingReleases[key] = Environment.TickCount64;
+                _releaseAfterMs.Remove(key);
             }
             catch (Exception ex)
             {
@@ -114,13 +132,15 @@ namespace CombatAgent.Features.Input
 
             foreach (var kvp in _pendingReleases)
             {
-                if (now - kvp.Value >= SINGLE_PRESS_DELAY)
+                var holdMs = _releaseAfterMs.TryGetValue(kvp.Key, out var h) ? h : SINGLE_PRESS_DELAY;
+                if (now - kvp.Value >= holdMs)
                     _releaseScratch.Add(kvp.Key);
             }
 
             foreach (var key in _releaseScratch)
             {
                 _pendingReleases.Remove(key);
+                _releaseAfterMs.Remove(key);
                 Release(key);
             }
         }
@@ -130,6 +150,7 @@ namespace CombatAgent.Features.Input
             if (_isDisposed) return;
 
             _pendingReleases.Clear();
+            _releaseAfterMs.Clear();
 
             foreach (var state in _activeKeys.Values)
             {
@@ -149,6 +170,9 @@ namespace CombatAgent.Features.Input
 
             _activeKeys.Clear();
         }
+
+        // True while a SinglePress tap of this key is still down.
+        public bool IsTapPending(Keys key) => _pendingReleases.ContainsKey(key);
 
         public bool IsKeyHeld(Keys key)
         {

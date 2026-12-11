@@ -92,6 +92,7 @@ namespace CombatAgent.Core.Combat.Rules
                         ReleaseBuff       = new TextNode(rDto.ReleaseBuff ?? ""),
                         ReleaseAtBuffCharges = new RangeNode<int>(rDto.ReleaseAtBuffCharges, 0, 100),
                         CanInterrupt      = new ToggleNode(rDto.CanInterrupt),
+                        NoAim             = new ToggleNode(rDto.NoAim),
                     });
                 }
 
@@ -152,6 +153,7 @@ namespace CombatAgent.Core.Combat.Rules
                         ReleaseBuff       = r.ReleaseBuff.Value,
                         ReleaseAtBuffCharges = r.ReleaseAtBuffCharges.Value,
                         CanInterrupt      = r.CanInterrupt.Value,
+                        NoAim             = r.NoAim.Value,
                     }).ToList(),
                 }).ToList(),
             };
@@ -225,6 +227,10 @@ namespace CombatAgent.Core.Combat.Rules
 
             // false = waits for the current cast like every other rule.
             public bool   CanInterrupt      { get; set; }
+
+            // Written only when on, so saving does not add the field to every rule of every profile.
+            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+            public bool   NoAim             { get; set; }
         }
     }
 }

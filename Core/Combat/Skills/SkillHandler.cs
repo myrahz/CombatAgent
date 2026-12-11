@@ -235,6 +235,11 @@ namespace CombatAgent.Core.Combat.Skills
             }
         }
 
+        // True while a click-mode skill's previous tap is still held (human-like mode holds a tap
+        // for 30-70 ms). Pressing it again then would not be a new cast.
+        public bool IsTapPending(string skillName) =>
+            _skills.TryGetValue(skillName, out var skill) && skill.Key != null && _keyHandler.IsTapPending(skill.Key);
+
         public void ReleaseSkill(string skillName)
         {
             if (_skills.TryGetValue(skillName, out var skill))

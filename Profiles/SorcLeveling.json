@@ -263,7 +263,7 @@
           "Enabled": true,
           "Priority": 261,
           "SkillName": "FrostWallPlayer",
-          "Condition": "SkillEquipped(\"FrostWallPlayer\") && TargetHasBuff(\"frozen\") && ActiveGround(\"FrostWallPlayer\", SkillDurationMs(\"FrostWallPlayer\"), 2) < 2 && SkillCanUse(\"FrostWallPlayer\") && !RecentlyCast(\"FrostWallPlayer\", 700) && TargetDistance <= 60",
+          "Condition": "SkillEquipped(\"FrostWallPlayer\") && TargetHasBuff(\"frozen\") && ActiveGround(\"FrostWallPlayer\", SkillDurationMs(\"FrostWallPlayer\"), 2) < 2 && SkillCanUse(\"FrostWallPlayer\") && !RecentlyCast(\"FrostWallPlayer\", 700) && TargetDistance <= 60 && SkillCanUse(\"SnapPlayer\")",
           "TargetMode": "LogicalTarget",
           "AppliesTo": "Elite",
           "TargetWeightBonus": 0.0,
@@ -283,7 +283,7 @@
           "CanInterrupt": false
         },
         {
-          "Enabled": true,
+          "Enabled": false,
           "Priority": 260,
           "SkillName": "FrostWallPlayer",
           "Condition": "SkillEquipped(\"FrostWallPlayer\") && RecentlyCast(\"SnapPlayer\", 4000) && SkillCanUse(\"FrostWallPlayer\") && !RecentlyCast(\"FrostWallPlayer\", 700) && TargetDistance <= 60",
@@ -330,7 +330,7 @@
         },
         {
           "Enabled": true,
-          "Priority": 240,
+          "Priority": 238,
           "SkillName": "OrbOfStormsPlayer",
           "Condition": "SkillEquipped(\"OrbOfStormsPlayer\") && !HasBuff(\"lightning_infusion\") && DetachedCount(\"OrbOfStormsPlayer\") < 1 && !RecentlyCast(\"OrbOfStormsPlayer\", 1000) && (TargetIsElite || NearbyElites(60) > 0 || (!SkillEquipped(\"IceNovaPlayer\") && !SkillEquipped(\"ContagionPlayer\"))) && !(TargetHasBuff(\"frozen\") && SkillEquipped(\"FrostWallPlayer\"))",
           "TargetMode": "LogicalTarget",

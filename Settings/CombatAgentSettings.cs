@@ -21,9 +21,29 @@ public class CombatAgentSettings : ISettings
     public RenderSettings Render { get; set; } = new();
     public TargetingSettings Targeting { get; set; } = new();
     public CombatSettings Combat { get; set; } = new();
+    public MouseSettings Mouse { get; set; } = new();
     public RuleSettings Rules { get; set; } = new();
     [Menu("Recording", "Session recorder for debugging rules. Bind a start and a stop key below, press start, fight, then press stop. Each recording writes two files to the Recordings folder next to the plugin DLL: rec_<time>.jsonl (every skill the character used plus every decision the rules made, with the targets and monster counts they saw) and rec_<time>.profile.json (a copy of the active profile at that moment). Use them to see why a rule did or did not fire. Recording runs even while the agent is idle, so manual play is captured too.")]
     public RecordingSettings Recording { get; set; } = new();
+}
+
+[Submenu(CollapsedByDefault = true)]
+public class MouseSettings
+{
+    [Menu("Human-Like Mouse", "Off = the cursor jumps straight to its target. On = hand-like flick: fast start, hard brake, curved path, slight overshoot, then a slow correction. Skills are pressed once the flick has settled")]
+    public ToggleNode HumanLikeMouse { get; set; } = new(false);
+
+    [Menu("Mouse Speed", "Human-like mode only. 100 = normal hand speed; higher is faster")]
+    public RangeNode<int> MouseSpeed { get; set; } = new(100, 25, 300);
+
+    [Menu("Mouse Curve", "Human-like mode only. Max sideways bend of the path, % of the distance. 0 = straight line")]
+    public RangeNode<int> MouseCurve { get; set; } = new(12, 0, 30);
+
+    [Menu("Mouse Overshoot", "Human-like mode only. How far the flick may miss the target, % of the distance. About a third of long moves land clean; the rest mostly fall short, sometimes go past, then correct. 0 = never miss, no correction")]
+    public RangeNode<int> MouseOvershoot { get; set; } = new(6, 0, 15);
+
+    [Menu("Mouse Flick", "Human-like mode only. How front-loaded the movement is. 0 = the same speed the whole way; 50 = fast start, hard brake (default); 100 = very fast start, very slow finish")]
+    public RangeNode<int> MouseFlick { get; set; } = new(50, 0, 100);
 }
 
 [Submenu(CollapsedByDefault = false)]
@@ -42,7 +62,7 @@ public class RuleSettings
     [Menu("Active Profile", "Select a profile to load; changes are auto-saved back to its JSON file")]
     public ListNode ActiveProfile { get; set; } = new ListNode { Value = "ShapeshiftDruid" };
 
-    [Menu("Reload Profile From Disk", "Re-reads the active profile file and DISCARDS the rules currently in this menu. Selecting a profile in the list does the opposite: it saves the menu over the file first")]
+    [Menu("Reload Profile From Disk", "Rescans the profile folder (new files appear in the list), re-reads the active profile file and DISCARDS the rules currently in this menu. Selecting a profile in the list does the opposite: it saves the menu over the file first")]
     public ButtonNode ReloadProfile { get; set; } = new ButtonNode();
 
     [Menu("Custom Target Modes", "Define named entity filters; reference by name in any rule's Target Mode field")]

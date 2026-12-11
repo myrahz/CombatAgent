@@ -271,7 +271,8 @@
           "AimObjectPath": "",
           "MinHits": 1,
           "EliteWeight": 3.0,
-          "ReleaseAtAnimationStage": 0
+          "ReleaseAtAnimationStage": 0,
+          "CanInterrupt": true
         },
         {
           "Enabled": true,

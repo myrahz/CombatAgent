@@ -165,10 +165,63 @@ namespace CombatAgent.Core.Combat
 
         protected bool IsCursorOnTarget(EntityInfo target)
         {
-            var cursorPos = ExileCore2.Input.MousePosition;
             var targetPos = GameController.IngameState.Camera.WorldToScreen(target.Pos);
+            return IsCursorAt(targetPos, CombatAgent.Instance.Settings.Combat.CombatRange.Value);
+        }
 
-            return Vector2.Distance(cursorPos, targetPos) <= CombatAgent.Instance.Settings.Combat.CombatRange.Value;
+        protected static bool HumanLikeMouse =>
+            CombatAgent.Instance?.Settings?.Mouse?.HumanLikeMouse?.Value == true;
+
+        // Human-like mode: a person never aims at the exact centre of a monster. Each target gets
+        // its own random aim point, kept for as long as that target is aimed at, so the cursor does
+        // not wander around on it. Closer to the centre is more likely. Zero when the mode is off.
+        private const float AIM_SPREAD_PX = 10f;
+        private long _aimSpreadFor;
+        private Vector2 _aimSpread;
+
+        protected Vector2 AimSpread(ExileCore2.PoEMemory.MemoryObjects.Entity target, float tolerance)
+        {
+            if (!HumanLikeMouse || target == null) return Vector2.Zero;
+            long address;
+            try { address = target.Address; } catch { return Vector2.Zero; }
+
+            if (address != _aimSpreadFor)
+            {
+                _aimSpreadFor = address;
+                var rng = Random.Shared;
+                var angle = (float)(rng.NextDouble() * Math.PI * 2);
+                // Never more than a quarter of the press tolerance, so it cannot stop a press.
+                var radius = (float)rng.NextDouble() * MathF.Min(AIM_SPREAD_PX, tolerance * 0.25f);
+                _aimSpread = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
+            }
+            return _aimSpread;
+        }
+
+        // Every cursor move a routine makes goes through here. Off: the cursor jumps, as it always
+        // did. On: a human-like flick runs in the background (see HumanMouse) and this returns at
+        // once; calling it again next tick with the monster's new position follows it.
+        protected static void MoveCursor(Vector2 pos, float targetSize = 30f)
+        {
+            var mouse = CombatAgent.Instance?.Settings?.Mouse;
+            if (mouse == null || !mouse.HumanLikeMouse.Value)
+            {
+                HumanMouse.Cancel();
+                ExileCore2.Input.SetCursorPos(pos);
+                return;
+            }
+
+            HumanMouse.MoveTo(ExileCore2.Input.MousePosition, ExileCore2.Input.SetCursorPos, pos, targetSize,
+                mouse.MouseSpeed.Value, mouse.MouseCurve.Value, mouse.MouseOvershoot.Value, mouse.MouseFlick.Value);
+        }
+
+        // True when a skill may be used at pos. In human-like mode this also waits for the flick
+        // to settle, so a skill is never pressed mid-flick.
+        protected static bool IsCursorAt(Vector2 pos, float tolerance)
+        {
+            var mouse = CombatAgent.Instance?.Settings?.Mouse;
+            if (mouse == null || !mouse.HumanLikeMouse.Value)
+                return Vector2.Distance(ExileCore2.Input.MousePosition, pos) <= tolerance;
+            return HumanMouse.IsSettledAt(pos, tolerance);
         }
 
         protected bool ValidateExecutionState()
@@ -225,6 +278,7 @@ namespace CombatAgent.Core.Combat
                     try
                     {
                         Stop();
+                        HumanMouse.Cancel();
                         KeyHandler.Dispose();
                         SkillMonitor.Reset();
                         CombatRenderer.Clear();

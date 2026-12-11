@@ -113,10 +113,29 @@ namespace CombatAgent.Core.Combat
         {
             if (_inCombat)
             {
-                ExileCore2.Input.SetCursorPos(_preTargetMousePosition);
+                RestoreCursor();
                 _inCombat = false;
                 SkillHandler.ReleaseAllSkills();
             }
+        }
+
+        // Off: back to the exact pixel the cursor left from, as before. Human-like: roughly there.
+        // Never skipped: out of combat the Move skill walks toward the cursor, so leaving it on the
+        // last monster would change where the character walks.
+        private const float RESTORE_SPREAD_PX = 15f;
+
+        private void RestoreCursor()
+        {
+            if (!HumanLikeMouse)
+            {
+                MoveCursor(_preTargetMousePosition);
+                return;
+            }
+
+            var rng = Random.Shared;
+            var angle = (float)(rng.NextDouble() * Math.PI * 2);
+            var radius = (float)rng.NextDouble() * RESTORE_SPREAD_PX;
+            MoveCursor(_preTargetMousePosition + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius);
         }
 
         private void Orbwalk()

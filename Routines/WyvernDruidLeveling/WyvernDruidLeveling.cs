@@ -113,7 +113,7 @@ namespace CombatAgent.Routines.WyvernDruidLeveling
 
 
 
-                    ExileCore2.Input.SetCursorPos(posToUseSkill);
+                    MoveCursor(posToUseSkill);
 
                     if (IsCursorOnTarget(CurrentTarget))
                     {

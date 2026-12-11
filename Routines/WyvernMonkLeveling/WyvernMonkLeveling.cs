@@ -113,7 +113,7 @@ namespace CombatAgent.Routines.WyvernDruidLeveling
                 var screenPos = CurrentTarget.ScreenPos;
                 if (screenPos != Vector2.Zero)
                 {
-                    ExileCore2.Input.SetCursorPos(screenPos);
+                    MoveCursor(screenPos);
 
                     if (IsCursorOnTarget(CurrentTarget))
                     {

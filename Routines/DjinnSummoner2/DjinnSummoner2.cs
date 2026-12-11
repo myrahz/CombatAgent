@@ -89,7 +89,7 @@ namespace CombatAgent.Routines.DjinnSummoner2
                     var posToUseSkill = screenPos;
 
              
-                    ExileCore2.Input.SetCursorPos(posToUseSkill);
+                    MoveCursor(posToUseSkill);
 
                     if (IsCursorOnTarget(CurrentTarget))
                     {

@@ -91,6 +91,9 @@ namespace CombatAgent.Core.Combat.Rules
         [Menu("Can Interrupt", "Evaluated even while another skill's cast animation is running, and fires at once when it matches (e.g. Boneshatter on a primed monster). Other rules wait for the current cast to finish")]
         public ToggleNode CanInterrupt { get; set; } = new(false);
 
+        [Menu("No Aim", "The skill does not care where the cursor is (self buffs, warcries, novas around you: Ice Nova, Hollow Form). It is pressed without moving the cursor, the way a player would. Leave off for anything placed or fired at the cursor (Orb of Storms, totems, projectiles)")]
+        public ToggleNode NoAim { get; set; } = new(false);
+
         // Draws this rule's shape in the world around the character while ticked. Not saved to
         // the profile file: it is a tuning aid, not part of the rotation.
         [Menu("Preview", "Draw this rule's shape around your character in the world")]

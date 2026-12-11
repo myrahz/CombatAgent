@@ -93,7 +93,8 @@ To pull the logical target toward primed monsters, give any rule a condition of 
 `TargetWeightBonus` (the bonus is evaluated per candidate monster).
 
 **Cull marker (Killing Palm).** Same mechanism, path `Metadata/Effects/Spells/monk_killingpalm/culling_Indicator.ao`
-(`StunIndicator.IsMarkedForCull`, same cache, only present while the gem is equipped). Conditions:
+(`StunIndicator.IsMarkedForCull`, same cache, only present while a gem that uses it is equipped: Killing Palm,
+and Wyvern **Devour** too [user]). Conditions:
 `TargetMarkedForCull`, `NearbyMarkedForCull(r)`, `AnyNearbyMarkedForCull(r)`; filter member `IsMarkedForCull`;
 recorder fields `cullMarked` and `monsters.markedForCull`.
 
@@ -226,4 +227,5 @@ why, start rate by `actingAtPress` and by aim distance, and the stage timeline o
 - Whether `Buff.Timer`/`MaxTime` can be read so rules could refresh a debuff just before it expires. Both fields
   exist on the ExileCore2 `Buff` type, but no rule function uses them yet.
 - Real in-game footprints for all shapes in section 5. Check them with the Preview tickbox.
-- Whether `frost_bomb` (Monk profiles) or `exposure_elemental` (Chronomancer) is the right debuff name per build.
+- Frost Bomb's debuff is `exposure_elemental` [user, confirmed on the Wyvern Martial Artist build]. GlacialMonk and
+  StormMonk still check `frost_bomb`, so their Frost Bomb rules ignore the debuff.

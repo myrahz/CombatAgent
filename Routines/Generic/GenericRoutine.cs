@@ -150,11 +150,13 @@ namespace CombatAgent.Routines.Generic
         {
             try
             {
+                if (_pressRule?.NoAim.Value == true) return;
                 var aim = _lockAim != null && IsAimUsable(_lockAim) ? _lockAim : _combatContext?.LogicalTarget;
                 if (aim == null) return;
                 var screen = GameController.IngameState.Camera.WorldToScreen(aim.Pos);
                 if (screen == Vector2.Zero) return;
-                ExileCore2.Input.SetCursorPos(_pressRule != null ? ApplyAimOffset(screen, _pressRule) : screen);
+                var pos = _pressRule != null ? ApplyAimOffset(screen, _pressRule) : screen;
+                MoveCursor(pos + AimSpread(aim, CombatAgent.Instance.Settings.Combat.CombatRange.Value));
             }
             catch { }
         }
@@ -367,9 +369,11 @@ namespace CombatAgent.Routines.Generic
 
         // Reload without saving first, so a profile edited on disk can be pulled in. The dropdown
         // path (OnProfileSelected) saves the menu over the file before loading, which would
-        // overwrite exactly the edits being loaded.
+        // overwrite exactly the edits being loaded. Also rescans the folder so profile files
+        // added since the last area change show up in the dropdown.
         private void OnReloadProfile()
         {
+            RefreshProfileList();
             var name = CombatAgent.Instance?.Settings?.Rules?.ActiveProfile?.Value;
             if (!string.IsNullOrEmpty(name))
                 LoadProfile(name);
@@ -563,27 +567,34 @@ namespace CombatAgent.Routines.Generic
                 return;
             }
 
-            var aimScreenPos = GameController.IngameState.Camera.WorldToScreen(aim.Pos);
-            if (aimScreenPos == Vector2.Zero) return;
-
-            if (result.Value.rule.TargetMode.Value == nameof(TargetMode.BetweenFrozenAndElite))
+            // No Aim skills (self buffs, novas) are pressed wherever the cursor happens to be.
+            bool noAim = result.Value.rule.NoAim.Value;
+            var screenPos = noAim ? ExileCore2.Input.MousePosition : Vector2.Zero;
+            if (!noAim)
             {
-                var elite = _combatContext.NearestElite(aim);
-                var eliteScreenPos = elite == null ? Vector2.Zero : GameController.IngameState.Camera.WorldToScreen(elite.Pos);
-                if (eliteScreenPos == Vector2.Zero) return;
-                aimScreenPos = (aimScreenPos + eliteScreenPos) / 2f;
+                var aimScreenPos = GameController.IngameState.Camera.WorldToScreen(aim.Pos);
+                if (aimScreenPos == Vector2.Zero) return;
+
+                if (result.Value.rule.TargetMode.Value == nameof(TargetMode.BetweenFrozenAndElite))
+                {
+                    var elite = _combatContext.NearestElite(aim);
+                    var eliteScreenPos = elite == null ? Vector2.Zero : GameController.IngameState.Camera.WorldToScreen(elite.Pos);
+                    if (eliteScreenPos == Vector2.Zero) return;
+                    aimScreenPos = (aimScreenPos + eliteScreenPos) / 2f;
+                }
+
+                float tolerance = CombatAgent.Instance.Settings.Combat.CombatRange.Value;
+                screenPos = ApplyAimOffset(aimScreenPos, result.Value.rule) + AimSpread(aim, tolerance);
+
+                MoveCursor(screenPos);
+
+                if (!IsCursorAt(screenPos, tolerance)) return;
             }
-
-            var screenPos = ApplyAimOffset(aimScreenPos, result.Value.rule);
-
-            ExileCore2.Input.SetCursorPos(screenPos);
-
-            float tolerance = CombatAgent.Instance.Settings.Combat.CombatRange.Value;
-            if (Vector2.Distance(ExileCore2.Input.MousePosition, screenPos) > tolerance) return;
 
             var skillName = result.Value.skillName;
             var skill = SkillHandler.GetAllSkills().FirstOrDefault(s => s.Name == skillName);
             if (skill == null) return;
+            if (skill.UseClick && HumanLikeMouse && SkillHandler.IsTapPending(skillName)) return;
 
             // The key is already down when the same skill wins again, i.e. a channel (or any held
             // skill) that is simply still going. That is not a new cast: recording it would keep

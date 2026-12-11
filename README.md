@@ -14,7 +14,10 @@ doubleespressobro**. The plugin skeleton, event bus, routine base and state coor
 selector (scanning, priority weights, density clustering, line of sight), renderer and settings layout come
 from ExilePrecision. ExilePrecision in turn credits
 **[AutoMyAim](https://github.com/DetectiveSquirrel/AutoMyAim) by DetectiveSquirrel** for much of its
-foundation. Thank you to both. This project would not exist without their work.
+foundation. **[ReAgent](https://github.com/exCore2/ReAgent) by InstantSC** for the rule like LINQ profiles.
+
+Thank you all. This project would not exist without their work.
+
 
 ## What is different from ExilePrecision
 

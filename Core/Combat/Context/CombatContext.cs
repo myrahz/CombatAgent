@@ -71,6 +71,7 @@ namespace CombatAgent.Core.Combat.Context
             TargetMode.RareDecay             => PickHighestDecay(rarity: MonsterRarity.Rare),
             TargetMode.UniqueDecay           => PickHighestDecay(rarity: MonsterRarity.Unique),
             TargetMode.Self                  => Player,
+            TargetMode.Nearest               => PickNearest(),
             _                         => LogicalTarget,
         };
 
@@ -92,6 +93,26 @@ namespace CombatAgent.Core.Combat.Context
                 if (e == null || !IsHostileMonster(e)) continue;
                 float dSq = Vector2.DistanceSquared(origin, e.GridPos);
                 if (dSq < minSq || dSq >= bestSq) continue;
+                best = e;
+                bestSq = dSq;
+            }
+            return best;
+        }
+
+        // Nearest live hostile monster to the player, or null.
+        public Entity PickNearest()
+        {
+            if (NearbyAlive == null || Player == null) return null;
+            var origin = Player.GridPos;
+            Entity best = null;
+            float bestSq = float.MaxValue;
+            foreach (var e in NearbyAlive)
+            {
+                if (e == null || !IsHostileMonster(e)) continue;
+                float dSq;
+                try { dSq = Vector2.DistanceSquared(origin, e.GridPos); }
+                catch { continue; }
+                if (dSq >= bestSq) continue;
                 best = e;
                 bestSq = dSq;
             }

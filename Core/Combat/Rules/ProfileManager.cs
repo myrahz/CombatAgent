@@ -47,7 +47,7 @@ namespace CombatAgent.Core.Combat.Rules
 
         // Clears target and populates it from the named JSON profile.
         // Returns the raw JSON that was loaded (used as the auto-save baseline).
-        public string Load(string name, ContentNode<RuleGroup> target)
+        public string Load(string name, ContentNode<RuleGroup> target, ContentNode<NamedCondition> conditions = null)
         {
             var path = ProfilePath(name);
             if (!File.Exists(path))
@@ -59,6 +59,17 @@ namespace CombatAgent.Core.Combat.Rules
             var json = File.ReadAllText(path);
             var dto = JsonConvert.DeserializeObject<ProfileDto>(json);
             if (dto == null) return null;
+
+            if (conditions != null)
+            {
+                conditions.Content.Clear();
+                foreach (var c in dto.NamedConditions ?? new List<NamedConditionDto>())
+                    conditions.Content.Add(new NamedCondition
+                    {
+                        Name       = new TextNode(c.Name ?? ""),
+                        Expression = new TextNode(c.Expression ?? "Always"),
+                    });
+            }
 
             target.Content.Clear();
 
@@ -113,9 +124,9 @@ namespace CombatAgent.Core.Combat.Rules
 
         // Serializes the current ContentNode state to JSON and writes it to disk.
         // Returns the serialized JSON string (caller uses it as the new auto-save baseline).
-        public string Save(string name, ContentNode<RuleGroup> source)
+        public string Save(string name, ContentNode<RuleGroup> source, ContentNode<NamedCondition> conditions = null)
         {
-            var json = Serialize(name, source);
+            var json = Serialize(name, source, conditions);
             try
             {
                 File.WriteAllText(ProfilePath(name), json);
@@ -128,11 +139,16 @@ namespace CombatAgent.Core.Combat.Rules
         }
 
         // Serializes to JSON string without writing to disk (used for change detection).
-        public string Serialize(string name, ContentNode<RuleGroup> source)
+        public string Serialize(string name, ContentNode<RuleGroup> source, ContentNode<NamedCondition> conditions = null)
         {
+            var named = conditions?.Content?
+                .Select(c => new NamedConditionDto { Name = c.Name.Value, Expression = c.Expression.Value })
+                .ToList();
             var dto = new ProfileDto
             {
                 Name = name,
+                // Left out when empty, so profiles without named conditions are written as before.
+                NamedConditions = named is { Count: > 0 } ? named : null,
                 RuleGroups = source.Content.Select(g => new RuleGroupDto
                 {
                     Name           = g.GroupName.Value,
@@ -193,7 +209,15 @@ namespace CombatAgent.Core.Combat.Rules
         private class ProfileDto
         {
             public string Name { get; set; }
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public List<NamedConditionDto> NamedConditions { get; set; }
             public List<RuleGroupDto> RuleGroups { get; set; }
+        }
+
+        private class NamedConditionDto
+        {
+            public string Name       { get; set; } = "";
+            public string Expression { get; set; } = "Always";
         }
 
         private class RuleGroupDto

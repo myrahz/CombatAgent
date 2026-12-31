@@ -241,7 +241,8 @@ namespace CombatAgent.Core.Combat.Rules
             m == TargetMode.FrozenNearElite || m == TargetMode.BetweenFrozenAndElite ||
             m == TargetMode.DashTarget || m == TargetMode.HighestDecay ||
             m == TargetMode.BestDecayHits || m == TargetMode.EliteDecay ||
-            m == TargetMode.RareDecay || m == TargetMode.UniqueDecay;
+            m == TargetMode.RareDecay || m == TargetMode.UniqueDecay ||
+            m == TargetMode.Nearest;
 
         private Entity _player;
 

@@ -19,6 +19,7 @@ namespace CombatAgent.Core.Combat.Skills
     public static class GloryReader
     {
         private const long CacheMs = 50;
+        private const int FallbackRequired = 100;
 
         public readonly struct GloryInfo
         {
@@ -140,7 +141,14 @@ namespace CombatAgent.Core.Combat.Skills
                     {
                         st.TryGetValue(GameStat.VirtualAmountOfGloryRequired, out req);
                         st.TryGetValue(GameStat.VirtualMaximumAmountOfGlory, out max);
+                        if (req <= 0) st.TryGetValue(GameStat.ActiveSkillRequiresXGlory, out req);
                     }
+                    // ExileApi's GameStat names drift from the game's stat ids after a patch
+                    // (2026-12-23: War Banner's stats came back under unrelated names and neither
+                    // glory stat was found). A glory skill with an unreadable requirement would
+                    // never be ready, so fall back to a full bar (100, the base requirement).
+                    if (req <= 0) req = FallbackRequired;
+                    if (max <= 0) max = req;
 
                     // GloryRaw / 100 is the value verified in game (10000 = 100 glory).
                     int raw = info.GloryRaw;

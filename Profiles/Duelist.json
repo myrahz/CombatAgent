@@ -1,0 +1,273 @@
+{
+  "Name": "Duelist",
+  "NamedConditions": [
+    {
+      "Name": "LowLife",
+      "Expression": "HPPercent < 0.7"
+    },
+    {
+      "Name": "Surrounded",
+      "Expression": "NearbyMonsters(20) >= 6"
+    },
+    {
+      "Name": "UnderAttack",
+      "Expression": "EliteAimedAtMe(40, 12) >= 1 || AimedAtMe(30, 12) >= 3"
+    },
+    {
+      "Name": "InDanger",
+      "Expression": "LowLife || Surrounded || UnderAttack"
+    },
+    {
+      "Name": "OnlyNormals",
+      "Expression": "NearbyElites(40) == 0"
+    },
+    {
+      "Name": "ParryFirst",
+      "Expression": "TargetIsElite && TargetDistance <= 30 && !TargetHasBuff(\"parried\") && !TargetHasBuff(\"parried_immunity\")"
+    },
+    {
+      "Name": "EviscerateReady",
+      "Expression": "BuffCharges(\"frenzy_charge\") >= iif(InDanger || OnlyNormals, 2, 3)"
+    }
+  ],
+  "RuleGroups": [
+    {
+      "Name": "Glory",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Enabled": true,
+          "Priority": 120,
+          "SkillName": "WarBannerPlayer",
+          "Condition": "!RecentlyCast(\"WarBannerPlayer\", 3000) && !HasBuff(\"bloodstained_banner_buff_aura\") && GloryReadyAnySet(\"WarBannerPlayer\") && TargetIsElite && TargetDistance <= 40 && !IsChannelling(\"CoatingSlash\") && !IsChannelling(\"LightningAssault\") && (LastCast(\"ChargedSlashPlayer\") || !RecentlyCast(\"ChannelledBloodiedBladePlayer\", 3000)) && !IsChannelling(\"KillZone\") && !IsChannelling(\"InsultingCry\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "None",
+          "Length": 0.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 20.0,
+          "AimObjectPath": "",
+          "MinHits": 0,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false,
+          "NoAim": true
+        }
+      ]
+    },
+    {
+      "Name": "Eviscerate",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Enabled": true,
+          "Priority": 115,
+          "SkillName": "IntimidatePlayer",
+          "Condition": "EviscerateReady && !ParryFirst && !IsChannelling(\"CoatingSlash\") && !IsChannelling(\"LightningAssault\") && !HasBuff(\"readied_stance\") && !IsChannelling(\"KillZone\") && !IsChannelling(\"InsultingCry\") && NearbyMonsters(40) >= 1 && !RecentlyCast(\"IntimidatePlayer\", 1500)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "All",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "None",
+          "Length": 0.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 20.0,
+          "AimObjectPath": "",
+          "MinHits": 0,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false,
+          "NoAim": true
+        },
+        {
+          "Enabled": true,
+          "Priority": 114,
+          "SkillName": "EvisceratePlayer",
+          "Condition": "EviscerateReady && !ParryFirst && !IsChannelling(\"CoatingSlash\") && !IsChannelling(\"LightningAssault\") && !HasBuff(\"readied_stance\") && !IsChannelling(\"KillZone\") && !IsChannelling(\"InsultingCry\") && NearbyMonsters(40) >= 1 && !RecentlyCast(\"EvisceratePlayer\", 1000) && (RecentlyCast(\"IntimidatePlayer\", 2500) || !SkillCanUse(\"IntimidatePlayer\"))",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "All",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "None",
+          "Length": 0.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 20.0,
+          "AimObjectPath": "",
+          "MinHits": 0,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false,
+          "NoAim": true
+        }
+      ]
+    },
+    {
+      "Name": "Engage",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Enabled": true,
+          "Priority": 111,
+          "SkillName": "EngagePlayer",
+          "Condition": "TargetIsElite && !TargetHasBuff(\"parried\") && !TargetHasBuff(\"parried_immunity\") && !IsChannelling(\"CoatingSlash\") && !IsChannelling(\"LightningAssault\") && !HasBuff(\"readied_stance\") && !RecentlyCast(\"EngagePlayer\", 1000) && TargetDistance <= 30 && !IsChannelling(\"KillZone\") && !IsChannelling(\"InsultingCry\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "Elite",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "Line",
+          "Length": 35.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 20.0,
+          "AimObjectPath": "",
+          "MinHits": 0,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false
+        },
+        {
+          "Enabled": true,
+          "Priority": 110,
+          "SkillName": "EngagePlayer",
+          "Condition": "BuffCharges(\"frenzy_charge\") < 3 && !IsChannelling(\"CoatingSlash\") && !IsChannelling(\"LightningAssault\") && !HasBuff(\"readied_stance\") && !RecentlyCast(\"EngagePlayer\", 1000) && TargetDistance <= 30 && !IsChannelling(\"KillZone\") && !IsChannelling(\"InsultingCry\")",
+          "TargetMode": "Nearest",
+          "AppliesTo": "All",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "Line",
+          "Length": 35.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 20.0,
+          "AimObjectPath": "",
+          "MinHits": 0,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false
+        }
+      ]
+    },
+    {
+      "Name": "Bloodied Blade -> Charged Slash",
+      "Enabled": true,
+      "LocationFilter": "",
+      "Rules": [
+        {
+          "Enabled": true,
+          "Priority": 102,
+          "SkillName": "ChannelledBloodiedBladePlayer",
+          "Condition": "IsChannelling(\"CoatingSlash\") && RecentlyCast(\"ChannelledBloodiedBladePlayer\", 1000)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "All",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "None",
+          "Length": 0.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 20.0,
+          "AimObjectPath": "",
+          "MinHits": 0,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false
+        },
+        {
+          "Enabled": true,
+          "Priority": 101,
+          "SkillName": "ChargedSlashPlayer",
+          "Condition": "(IsChannelling(\"LightningAssault\") || SkillStage(\"ChargedSlashPlayer\") > 3) && RecentlyCast(\"ChargedSlashPlayer\", 1400)",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "All",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "None",
+          "Length": 0.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 20.0,
+          "AimObjectPath": "",
+          "MinHits": 0,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false
+        },
+        {
+          "Enabled": true,
+          "Priority": 100,
+          "SkillName": "ChargedSlashPlayer",
+          "Condition": "(LastCast(\"ChannelledBloodiedBladePlayer\") || HasBuff(\"readied_stance\") || IsChannelling(\"ReadiedStance\")) && !IsChannelling(\"KillZone\") && !IsChannelling(\"InsultingCry\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "All",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "CircleSelf",
+          "Length": 0.0,
+          "Width": 10.0,
+          "Angle": 90.0,
+          "Radius": 25.0,
+          "AimObjectPath": "",
+          "MinHits": 1,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false
+        },
+        {
+          "Enabled": true,
+          "Priority": 99,
+          "SkillName": "ChannelledBloodiedBladePlayer",
+          "Condition": "!LastCast(\"ChannelledBloodiedBladePlayer\") && !HasBuff(\"readied_stance\") && !RecentlyCast(\"ChargedSlashPlayer\", 500) && !IsChannelling(\"KillZone\") && !IsChannelling(\"InsultingCry\")",
+          "TargetMode": "LogicalTarget",
+          "AppliesTo": "All",
+          "TargetWeightBonus": 0.0,
+          "AimLerp": 1.0,
+          "AimPullback": 0.0,
+          "Shape": "Cone",
+          "Length": 23.429,
+          "Width": 10.0,
+          "Angle": 150.0,
+          "Radius": 16.0,
+          "AimObjectPath": "",
+          "MinHits": 1,
+          "EliteWeight": 3.0,
+          "ReleaseAtAnimationStage": 0,
+          "ReleaseBuff": "",
+          "ReleaseAtBuffCharges": 0,
+          "CanInterrupt": false
+        }
+      ]
+    }
+  ]
+}

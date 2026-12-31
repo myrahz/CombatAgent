@@ -428,7 +428,7 @@ namespace CombatAgent.Routines.Generic
         {
             var ruleGroups = CombatAgent.Instance?.Settings?.Rules?.RuleGroups;
             if (ruleGroups == null || string.IsNullOrEmpty(name)) return;
-            _lastSavedJson = _profileManager.Load(name, ruleGroups);
+            _lastSavedJson = _profileManager.Load(name, ruleGroups, CombatAgent.Instance?.Settings?.Rules?.NamedConditions);
             _loadedProfileName = name;
             _diskChangeLogged = false;
             _lastAutoSaveMs = Environment.TickCount64;
@@ -1212,11 +1212,12 @@ namespace CombatAgent.Routines.Generic
             var ruleGroups = CombatAgent.Instance?.Settings?.Rules?.RuleGroups;
             if (ruleGroups == null) return;
 
-            var current = _profileManager.Serialize(_loadedProfileName, ruleGroups);
+            var named = CombatAgent.Instance?.Settings?.Rules?.NamedConditions;
+            var current = _profileManager.Serialize(_loadedProfileName, ruleGroups, named);
             if (current == _lastSavedJson) return;
             if (DiskChangedSinceLoad()) return;
 
-            _lastSavedJson = _profileManager.Save(_loadedProfileName, ruleGroups);
+            _lastSavedJson = _profileManager.Save(_loadedProfileName, ruleGroups, named);
         }
 
         // True when the profile file no longer matches what was loaded or last written - i.e. it
@@ -1249,7 +1250,8 @@ namespace CombatAgent.Routines.Generic
             var ruleGroups = CombatAgent.Instance?.Settings?.Rules?.RuleGroups;
             if (ruleGroups == null || string.IsNullOrEmpty(_loadedProfileName)) return;
             if (DiskChangedSinceLoad()) return;
-            _lastSavedJson = _profileManager.Save(_loadedProfileName, ruleGroups);
+            _lastSavedJson = _profileManager.Save(_loadedProfileName, ruleGroups,
+                CombatAgent.Instance?.Settings?.Rules?.NamedConditions);
         }
 
         // ---- helpers ----
@@ -1259,6 +1261,9 @@ namespace CombatAgent.Routines.Generic
         private void RebuildActiveRules()
         {
             _activeRules.Clear();
+
+            // Named conditions first: every condition evaluated this tick expands them.
+            ConditionMacros.Update(CombatAgent.Instance?.Settings?.Rules?.NamedConditions?.Content);
 
             var groups = CombatAgent.Instance?.Settings?.Rules?.RuleGroups;
             if (groups == null) return;

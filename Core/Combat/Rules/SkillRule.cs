@@ -24,7 +24,7 @@ namespace CombatAgent.Core.Combat.Rules
         [Menu("Condition", "Boolean expression: Always | PowerCharges >= 3 | TargetIsElite | HasBuff(\"x\") | NearbyMonsters(40) >= 5")]
         public TextNode Condition { get; set; } = new("Always");
 
-        [Menu("Target Mode", "Built-in: LogicalTarget | BestCluster | NearestCorpse | NearestShocked | NearestCullable | NearestPrimed | NearestCullMarked | NearestMarkDebuff | FrozenNearElite | BetweenFrozenAndElite | DashTarget | Self | HighestDecay | BestDecayHits | EliteDecay | RareDecay | UniqueDecay | ContagionNeedsDrain | DrainNeedsContagion | FreshClearShot | or any custom mode name")]
+        [Menu("Target Mode", "Built-in: LogicalTarget | BestCluster | NearestCorpse | NearestShocked | NearestCullable | NearestPrimed | NearestCullMarked | NearestMarkDebuff | FrozenNearElite | BetweenFrozenAndElite | DashTarget | Nearest | Self | HighestDecay | BestDecayHits | EliteDecay | RareDecay | UniqueDecay | ContagionNeedsDrain | DrainNeedsContagion | FreshClearShot | or any custom mode name")]
         public TextNode TargetMode { get; set; } = new("LogicalTarget");
 
         [Menu("Applies To")]
@@ -175,6 +175,10 @@ namespace CombatAgent.Core.Combat.Rules
         [JsonIgnore] private string _lastCompiledCondition;
         [JsonIgnore] private string _compilationError;
         [JsonIgnore] private bool _compileAttempted;
+        [JsonIgnore] private string _lastRawCondition;
+        [JsonIgnore] private int _lastMacroVersion = -1;
+        [JsonIgnore] private string _expandedCondition;
+        [JsonIgnore] private string _expandError;
 
         public Rules.AppliesTo GetAppliesTo() =>
             Enum.TryParse<Rules.AppliesTo>(AppliesTo?.Value, out var a) ? a : Rules.AppliesTo.All;
@@ -182,8 +186,21 @@ namespace CombatAgent.Core.Combat.Rules
         public bool TryEvaluate(RuleState state, out bool result)
         {
             result = false;
-            var conditionStr = Condition?.Value?.Trim();
-            if (string.IsNullOrEmpty(conditionStr)) return false;
+            var rawStr = Condition?.Value?.Trim();
+            if (string.IsNullOrEmpty(rawStr)) return false;
+
+            // Named conditions (Rules > Named Conditions) are swapped in before compiling. The
+            // expansion is redone only when the Condition text or the set of names changes.
+            if (rawStr != _lastRawCondition || _lastMacroVersion != ConditionMacros.Version)
+            {
+                _lastRawCondition = rawStr;
+                _lastMacroVersion = ConditionMacros.Version;
+                _expandedCondition = ConditionMacros.Expand(rawStr, out _expandError);
+                if (_expandError != null)
+                    ExileCore2.DebugWindow.LogError($"[CombatAgent] Rule {SkillName?.Value} ({Priority?.Value}): {_expandError}");
+            }
+            if (_expandError != null) { _compilationError = _expandError; return false; }
+            var conditionStr = _expandedCondition;
 
             // Recompile only when the expression text actually changes. Keying off
             // `_compiled == null` retried a *failed* compile on every tick, which meant a

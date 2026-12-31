@@ -62,6 +62,8 @@ namespace CombatAgent.Features.Recording
                 _sw.Restart();
                 _skillState.Clear();
                 _objSeen.Clear();
+                _aimSeen.Clear();
+                _lastHp = -1f; _lastEs = -1f;
                 _lastAction = null; _lastIdle = null; _lastDecisionKey = null; _lines = 0; _lastBeatMs = -10_000;
                 Active = true;
 
@@ -146,6 +148,66 @@ namespace CombatAgent.Features.Recording
             }
         }
 
+        // Hostile monsters within this range have their abilities logged ("monster_aim"), once per
+        // new action, with whether the ability targets the player and how far from the player its
+        // cast point is. Paired with "player_hit" (life/ES drops) this shows which monster skills
+        // really hurt and how close their cast point has to be.
+        private const float MonsterAimLogRange = 60f;
+        private readonly Dictionary<uint, int> _aimSeen = new();
+        private float _lastHp = -1f, _lastEs = -1f;
+
+        private void SampleMonsterAims(Entity player)
+        {
+            var now = new HashSet<uint>();
+            var ppos = player.GridPos;
+            foreach (var e in _gc.Entities)
+            {
+                try
+                {
+                    if (e == null || !e.IsValid || !e.IsAlive || e.Type != EntityType.Monster || !e.IsHostile) continue;
+                    float dist = Vector2.Distance(ppos, e.GridPos);
+                    if (dist > MonsterAimLogRange) continue;
+                    if (!MonsterAim.TryRead(e, player, out var aim)) continue;
+                    now.Add(e.Id);
+                    if (_aimSeen.TryGetValue(e.Id, out var last) && last == aim.ActionId) continue;
+                    _aimSeen[e.Id] = aim.ActionId;
+                    Write("monster_aim", new
+                    {
+                        id = e.Id,
+                        path = ShortPath(e.Path),
+                        rarity = e.Rarity.ToString(),
+                        skill = aim.Skill,
+                        dist = Math.Round(dist, 1),
+                        targetsMe = aim.TargetsPlayer,
+                        destDist = aim.DestDist == float.MaxValue ? (double?)null : Math.Round(aim.DestDist, 1),
+                    });
+                }
+                catch { }
+            }
+            foreach (var id in _aimSeen.Keys.Where(k => !now.Contains(k)).ToList())
+                _aimSeen.Remove(id);
+        }
+
+        // Logs any drop of 3% or more in life or energy shield since the previous tick.
+        private void SamplePlayerHits(Entity player)
+        {
+            try
+            {
+                if (!player.TryGetComponent<Life>(out var life)) return;
+                float hp = life.MaxHP > 0 ? (float)life.CurHP / life.MaxHP : 1f;
+                float es = life.MaxES > 0 ? (float)life.CurES / life.MaxES : 0f;
+                if (_lastHp >= 0f && (_lastHp - hp >= 0.03f || _lastEs - es >= 0.03f))
+                    Write("player_hit", new
+                    {
+                        hp = Math.Round(hp, 2), es = Math.Round(es, 2),
+                        hpLost = Math.Round(Math.Max(0f, _lastHp - hp), 2),
+                        esLost = Math.Round(Math.Max(0f, _lastEs - es), 2),
+                    });
+                _lastHp = hp; _lastEs = es;
+            }
+            catch { }
+        }
+
         public void SampleActor(bool agentActive)
         {
             if (!Active) return;
@@ -161,6 +223,8 @@ namespace CombatAgent.Features.Recording
                 if (player == null || !player.TryGetComponent<Actor>(out var actor)) return;
 
                 SampleObjects(player);
+                SampleMonsterAims(player);
+                SamplePlayerHits(player);
 
                 foreach (var s in actor.ActorSkills ?? new List<ActorSkill>())
                 {
@@ -366,6 +430,8 @@ namespace CombatAgent.Features.Recording
                         withEssenceDrain = mons.Count(m => CombatContext.EntityHasBuff(m, "siphon_damage")),
                         primedForStun = mons.Count(m => StunIndicator.IsPrimed(m)),
                         markedForCull = mons.Count(m => StunIndicator.IsMarkedForCull(m)),
+                        // Abilities aimed at the player right now (targets them or lands within 12).
+                        aimedAtMe = mons.Count(m => MonsterAim.TryRead(m, ctx.Player, out var a) && a.At(12f)),
                     },
                     skills = ctx.Skills?.Select(s => new
                     {

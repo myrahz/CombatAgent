@@ -450,6 +450,30 @@ namespace CombatAgent.Core.Combat.Rules
                 Vector2.DistanceSquared(player.GridPos, e.GridPos) <= rangeSqf);
         }
 
+        // Monsters within range of the player whose current ability is aimed at the player: it
+        // targets the player, or its cast point lands within radius of them. "Aimed at", not "will
+        // hit": the game does not give the ability's area, so radius is the rule's guess.
+        //   AimedAtMe(30, 12) >= 3        three monsters attacking you at once
+        //   EliteAimedAtMe(40, 12) >= 1   a rare or unique attacking you
+        public int AimedAtMe(double range, double radius) => CountAimedAtMe(range, radius, false);
+        public int EliteAimedAtMe(double range, double radius) => CountAimedAtMe(range, radius, true);
+
+        private int CountAimedAtMe(double range, double radius, bool elitesOnly)
+        {
+            var player = _ctx.Player;
+            if (player == null || _ctx.NearbyAlive == null) return 0;
+            float rangeSqf = (float)(range * range);
+            int n = 0;
+            foreach (var e in _ctx.NearbyAlive)
+            {
+                if (e == null) continue;
+                if (elitesOnly && e.Rarity != MonsterRarity.Rare && e.Rarity != MonsterRarity.Unique) continue;
+                if (Vector2.DistanceSquared(player.GridPos, e.GridPos) > rangeSqf) continue;
+                if (MonsterAim.TryRead(e, player, out var aim) && aim.At((float)radius)) n++;
+            }
+            return n;
+        }
+
         public bool NearbyCorpse(double range)
         {
             var player = _ctx.Player;

@@ -54,5 +54,11 @@
         // is cast in place without moving (e.g. Shroud). Not strict: the Condition still reads
         // the logical target.
         Self,
+
+        // Nearest live hostile monster to the player, whatever its rarity. Strict: the Condition
+        // reads that monster, so "TargetDistance <= 30" is its distance, not the logical
+        // target's. For charge builders that should hit whatever is in reach while the
+        // logical target is a rare further away (Engage for frenzy charges).
+        Nearest,
     }
 }

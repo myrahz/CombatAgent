@@ -86,6 +86,13 @@ public class RuleSettings
         ItemFactory = () => new TargetModeDef(),
     };
 
+    [Menu("Named Conditions", "Conditions with a name, saved in the profile. Use the name in any rule's Condition (e.g. InDanger) instead of repeating the expression; editing it here changes every rule that uses it")]
+    public ContentNode<NamedCondition> NamedConditions { get; set; } = new ContentNode<NamedCondition>
+    {
+        EnableItemCollapsing = true,
+        ItemFactory = () => new NamedCondition(),
+    };
+
     [Menu("Rule Groups")]
     public ContentNode<RuleGroup> RuleGroups { get; set; } = new ContentNode<RuleGroup>
     {

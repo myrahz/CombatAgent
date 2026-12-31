@@ -123,7 +123,7 @@ Target modes: `LogicalTarget`, `BestCluster` (centre of the densest pack), `Best
 aim covering the most monsters, elites weighted by `EliteWeight`), `NearestCorpse`, `NearestShocked`,
 `NearestCullable`, strict combo modes `ContagionNeedsDrain` / `DrainNeedsContagion` / `FreshClearShot`,
 `NearestPrimed` (strict as well: the primed monster nearest the player within 80 units, the logical target if it
-is primed; no primed monster skips the rule), `NearestCullMarked` (same, for the cull icon), or a custom mode defined in the profile settings.
+is primed; no primed monster skips the rule), `NearestCullMarked` (same, for the cull icon), `Nearest` (strict: the nearest live monster of any rarity, and the condition reads it, so `TargetDistance` is its distance; for charge builders while the logical target is a far rare), or a custom mode defined in the profile settings. Custom modes only change the aim: their condition still reads the logical target.
 
 ## 5. Skill shapes
 
